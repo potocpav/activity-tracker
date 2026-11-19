@@ -38,3 +38,5 @@ yarn-error.*
 *.tsbuildinfo
 
 /build-*
+# Google Play service account key for eas submit
+/google-play-service-account.json
