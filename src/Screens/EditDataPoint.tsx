@@ -319,6 +319,19 @@ const EditDataPoint: FC<EditDataPointProps> = ({ navigation, route }) => {
     });
   };
 
+  // Steps the date by whole days, within the range the date may take. Does nothing when
+  // several data points with different dates are edited: there is no single day to step from.
+  const canShiftDay = (n: number) => {
+    if (inputDay === null) return false;
+    const shifted = D.add(n, inputDay);
+    return D.compare(shifted, MILLENNIUM) >= 0 && D.compare(shifted, futureHorizon(today)) <= 0;
+  };
+  const shiftDay = (n: number) => {
+    if (inputDay !== null && canShiftDay(n)) {
+      setInputDay(D.add(n, inputDay));
+    }
+  };
+
   React.useEffect(() => {
     navigation.setOptions({
       title:
@@ -372,11 +385,26 @@ const EditDataPoint: FC<EditDataPointProps> = ({ navigation, route }) => {
                   label="Date"
                   editable={false}
                   activityColor={activity.color}
-                  value={inputDay ? D.toDate(inputDay)!.toLocaleDateString(locale) : "Select date"}
+                  value={
+                    inputDay
+                      ? `${D.toDate(inputDay)!.toLocaleDateString(locale)} (${D.relativeDayName(inputDay, today)})`
+                      : "Select date"
+                  }
                 />
               </Pressable>
-              <Button onPress={showDatePicker} style={{ marginTop: 15 }}>
-                <MaterialCommunityIcons name="calendar" size={24} color={theme.onSurface} />
+              <Button onPress={() => shiftDay(-1)} style={{ marginTop: 15 }}>
+                <MaterialCommunityIcons
+                  name="chevron-left"
+                  size={24}
+                  color={canShiftDay(-1) ? theme.onSurface : theme.outline}
+                />
+              </Button>
+              <Button onPress={() => shiftDay(1)} style={{ marginTop: 15 }}>
+                <MaterialCommunityIcons
+                  name="chevron-right"
+                  size={24}
+                  color={canShiftDay(1) ? theme.onSurface : theme.outline}
+                />
               </Button>
             </View>
           </InputWrapper>

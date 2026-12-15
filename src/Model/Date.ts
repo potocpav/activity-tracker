@@ -202,6 +202,19 @@ export const weekday = (value: Day): WeekStart | null => {
   return (Object.keys(WEEKDAY) as WeekStart[]).find((name) => WEEKDAY[name] === index)!;
 };
 
+/**
+ * A short name for a day relative to `today`: "Yesterday", "Today" or "Tomorrow",
+ * otherwise its weekday ("Mon", "Tue", ...). `null` for the far past / far future.
+ */
+export const relativeDayName = (value: Day, today: Day): string | null => {
+  const offset = daysBetween(today, value);
+  if (offset === -1) return "Yesterday";
+  if (offset === 0) return "Today";
+  if (offset === 1) return "Tomorrow";
+  const name = weekday(value);
+  return name === null ? null : name.charAt(0).toUpperCase() + name.slice(1, 3);
+};
+
 // --- the period algebra ----------------------------------------------------
 
 /**

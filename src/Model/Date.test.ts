@@ -50,6 +50,17 @@ describe("days", () => {
     assert.equal(D.weekday(D.farFuture), null);
   });
 
+  test("names a day relative to today", () => {
+    const today = d("2026-12-15"); // a Tuesday
+    assert.equal(D.relativeDayName(d("2026-12-14"), today), "Yesterday");
+    assert.equal(D.relativeDayName(today, today), "Today");
+    assert.equal(D.relativeDayName(d("2026-12-16"), today), "Tomorrow");
+    assert.equal(D.relativeDayName(d("2026-12-13"), today), "Sun");
+    assert.equal(D.relativeDayName(d("2026-12-17"), today), "Thu");
+    assert.equal(D.relativeDayName(d("2025-12-15"), today), "Mon");
+    assert.equal(D.relativeDayName(D.farPast, today), null);
+  });
+
   test("rejects text that is not a date", () => {
     assert.equal(D.fromISODate("2026-02-31"), null); // does not exist
     assert.equal(D.fromISODate("2026-13-01"), null);
