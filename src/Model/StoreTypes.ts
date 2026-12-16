@@ -319,6 +319,8 @@ export type State = {
   hideLockedActivities: boolean;
   // Only accept biometrics when authenticating, no pattern/password fallback
   forceBiometrics: boolean;
+  // Include locked activities in the data export. When off, exporting needs no authentication.
+  exportLockedActivities: boolean;
 
   activeHints: HintType[];
   showHints: boolean;

@@ -56,6 +56,7 @@ export const partialize = (state: State) => ({
   weekStart: state.weekStart,
   hideLockedActivities: state.hideLockedActivities,
   forceBiometrics: state.forceBiometrics,
+  exportLockedActivities: state.exportLockedActivities,
   activeHints: state.activeHints,
   showHints: state.showHints,
   experimentalFeatures: state.experimentalFeatures,
@@ -117,6 +118,7 @@ const useStore = create<State>()(
       weekStart: "monday",
       hideLockedActivities: false,
       forceBiometrics: false,
+      exportLockedActivities: true,
       activeHints: allHints,
       showHints: true,
 
@@ -163,6 +165,10 @@ const useStore = create<State>()(
 
       setForceBiometrics: (forceBiometrics: boolean) => {
         set({ forceBiometrics: forceBiometrics });
+      },
+
+      setExportLockedActivities: (exportLockedActivities: boolean) => {
+        set({ exportLockedActivities: exportLockedActivities });
       },
 
       setCurrentTabId: (currentTabId: number) => {

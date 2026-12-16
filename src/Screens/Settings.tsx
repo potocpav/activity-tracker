@@ -41,6 +41,8 @@ const Settings = () => {
   const setHideLockedActivities = useStore((state: any) => state.setHideLockedActivities);
   const forceBiometrics = useStore((state: any) => state.forceBiometrics);
   const setForceBiometrics = useStore((state: any) => state.setForceBiometrics);
+  const exportLockedActivities = useStore((state: any) => state.exportLockedActivities);
+  const setExportLockedActivities = useStore((state: any) => state.setExportLockedActivities);
   const state = useStore((state: any) => state);
   const setState = useStore((state: any) => state.setState);
   const addActivityTab = useStore((state: any) => state.addActivityTab);
@@ -87,11 +89,22 @@ const Settings = () => {
 
   const toggleForceBiometrics = () => withAuthentication(() => setForceBiometrics(!forceBiometrics));
 
+  // Turning this off only hides data, and turning it on still guards the export itself,
+  // so the toggle needs no authentication.
+  const toggleExportLockedActivities = () => setExportLockedActivities(!exportLockedActivities);
+
   const exportData = async () => {
-    // Strip the uuids from a deep copy: stripping them from the live state left every
-    // data point without one, and deleting one point then deleted them all
-    const stateWithoutUuids = stripUuids(JSON.parse(JSON.stringify(partialize(state))));
-    const data = JSON.stringify({ ...stateWithoutUuids, version: version }, null, 2);
+    const exported = exportLockedActivities
+      ? state
+      : {
+          ...state,
+          activities: state.activities.map((tab: ActivityTab) => ({
+            ...tab,
+            activities: tab.activities.filter((activity: ActivityType) => !activity.locked),
+          })),
+        };
+    const stateWithoutUuids = stripUuids({ ...exported });
+    const data = JSON.stringify({ ...partialize(stateWithoutUuids), version: version }, null, 2);
     const file = new File(Paths.cache, `activities-${dayToISO(D.today())}.json`);
     try {
       if (file.exists) {
@@ -285,14 +298,25 @@ const Settings = () => {
               icon="fingerprint"
               right={<Switch value={forceBiometrics} onValueChange={toggleForceBiometrics} />}
             />
+            <ListItem
+              title="Export locked activities"
+              description="When off, locked activities are left out of the data export."
+              onPress={toggleExportLockedActivities}
+              icon="file-lock"
+              right={<Switch value={exportLockedActivities} onValueChange={toggleExportLockedActivities} />}
+            />
           </ListSection>
 
           <ListSection title="Data">
             <ListItem
               title="Data Export"
-              description="Generate a backup file that contains all your data. This file can be imported back."
+              description={
+                exportLockedActivities
+                  ? "Generate a backup file that contains all your data. This file can be imported back."
+                  : "Generate a backup file that contains all your data except locked activities. This file can be imported back."
+              }
               icon="upload"
-              onPress={() => withAuthentication(exportData)}
+              onPress={() => (exportLockedActivities ? withAuthentication(exportData) : exportData())}
             />
             <ListItem
               title="Data Import"
