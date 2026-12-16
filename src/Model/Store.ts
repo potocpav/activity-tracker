@@ -150,8 +150,10 @@ const useStore = create<State>()(
         set((state: State) => Ops.moveActivity(state, fromUuid, toUuid));
       },
 
+      /** Adds a tab holding the given activities (as imported), and makes it the current tab. */
       addActivityTab: (name: string, activities: NewActivity[]) => {
-        set((state: State) => Ops.addTab(state, name, activities, env));
+        const uuid = env.newUuid();
+        set((state: State) => ({ ...Ops.addTab(state, name, activities, env, uuid), currentTabUuid: uuid }));
       },
 
       /** Adds an empty tab after all others, and returns its uuid. */
@@ -553,8 +555,8 @@ const useStore = create<State>()(
               delete updatedDataPoint.tags;
             }
             const updatedDataPoints = [...activity.dataPoints];
-            // The edited point, found by uuid; a missing uuid matches no point
-            const foundIndex = isUuid(dataPointUuid)
+            // The edited point, found by uuid; a missing uuid matches no point (see `Ops.isUuid`)
+            const foundIndex = Ops.isUuid(dataPointUuid)
               ? updatedDataPoints.findIndex((dp: DataPoint) => dp.uuid === dataPointUuid)
               : -1;
             const dataPointIndex = foundIndex === -1 ? undefined : foundIndex;
@@ -595,8 +597,7 @@ const useStore = create<State>()(
         const [dayStart, dayEnd] = findZeroSlice(activity.dataPoints, (dp) => dayCmp(dp, day));
         for (let k = dayStart; k < dayEnd; k++) {
           if (extractValue(activity.dataPoints[k], tagFilters, null) !== null) {
-            const uuid = activity.dataPoints[k].uuid;
-            set((state: State) => Ops.deleteDataPoints(state, activityUuid, (dp) => dp.uuid !== uuid, env));
+            set((state: State) => Ops.deleteDataPoints(state, activityUuid, (_, index) => index !== k, env));
             return;
           }
         }
@@ -607,8 +608,7 @@ const useStore = create<State>()(
       },
 
       deleteActivityDataPointsByUuid: (activityUuid: string, uuids: string[]) => {
-        const uuidSet = new Set(uuids);
-        set((state: State) => Ops.deleteDataPoints(state, activityUuid, (dp) => !uuidSet.has(dp.uuid), env));
+        set((state: State) => Ops.deleteDataPointsByUuid(state, activityUuid, uuids, env));
       },
 
       isAnyActivityLocked: () => {

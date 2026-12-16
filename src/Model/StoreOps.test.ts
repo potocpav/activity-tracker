@@ -313,6 +313,33 @@ describe("deleting data points", () => {
     );
   });
 
+  test("by uuid removes only the given points", () => {
+    const { env, model } = abcd();
+    const m = Ops.mapActivity(model, "a", (a) => ({
+      ...a,
+      dataPoints: [
+        { uuid: "p1", date: "2026-01-01" },
+        { uuid: "p2", date: "2026-01-02" },
+      ],
+    }));
+    const after = Ops.deleteDataPointsByUuid(m, "a", ["p2"], env);
+    assert.deepEqual(
+      after.activities["a"].dataPoints.map((dp) => dp.uuid),
+      ["p1"],
+    );
+  });
+
+  test("by uuid never matches a missing uuid", () => {
+    const { env, model } = abcd();
+    const m = Ops.mapActivity(model, "a", (a) => ({
+      ...a,
+      dataPoints: [{ date: "2026-01-01" }, { date: "2026-01-02" }, { uuid: "", date: "2026-01-03" }] as any,
+    }));
+    assert.equal(Ops.deleteDataPointsByUuid(m, "a", [undefined as any], env), m);
+    assert.equal(Ops.deleteDataPointsByUuid(m, "a", [""], env), m);
+    assert.equal(Ops.deleteDataPointsByUuid(m, "a", ["p1"], env), m);
+  });
+
   test("leaves the model unchanged when nothing matches", () => {
     const { env, model } = abcd();
     assert.equal(

@@ -248,6 +248,22 @@ export const deleteDataPoints = (
   };
 };
 
+/** A usable uuid: a non-empty string. Data from older versions may lack them. */
+export const isUuid = (uuid: unknown): uuid is string => typeof uuid === "string" && uuid !== "";
+
+/**
+ * Removes the data points with the given uuids from an activity, recording tombstones.
+ * A missing uuid matches nothing: once, exports stripped uuids from the live data, and
+ * deleting "the point whose uuid is undefined" removed every point of the activity.
+ */
+export const deleteDataPointsByUuid = (model: Model, activityUuid: string, uuids: string[], env: Env): Model => {
+  const remove = new Set(uuids.filter(isUuid));
+  if (remove.size === 0) {
+    return model;
+  }
+  return deleteDataPoints(model, activityUuid, (dp) => !(isUuid(dp.uuid) && remove.has(dp.uuid)), env);
+};
+
 /**
  * The tags an activity gets from the tag editor. A tag keeps its uuid when renamed
  * (`oldTagName` points at it); new tags get new uuids, and dropped tags get tombstones.
