@@ -36,7 +36,12 @@
 
 # Changelog
 
-## 3.8.3 (2026-12-16)
+## 3.8.4 (2026-12-16)
+
+- Fixed unsaved changes of a new data point being restored into a new data point on another day
+- Opening the data point screen without changing anything no longer leaves unsaved changes behind
+
+### 3.8.3 (2026-12-16)
 
 - Fixed a bug where, after exporting data, deleting one data point could delete all data points of the activity, and editing one could duplicate it
 

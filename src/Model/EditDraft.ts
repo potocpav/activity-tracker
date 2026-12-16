@@ -35,13 +35,15 @@ export type EditDraft = DraftInput & {
 };
 
 /**
- * Identifies the edit target: a new data point of an activity, or a particular set of its
- * data points. Uses the activity uuid rather than its (index-based) path, so reordering
- * activities does not break the match.
+ * Identifies the edit target: a new data point of an activity, started on a given day with
+ * given tags (a calendar fills in its own), or a particular set of its data points. A new
+ * point started elsewhere is another target: restoring a draft started on today into
+ * yesterday's empty calendar day would show the wrong date. Uses the activity uuid rather
+ * than its (index-based) path, so reordering activities does not break the match.
  */
 export const draftKey = (activityUuid: string, inputData: InputData): string =>
   inputData.type === "new"
-    ? `${activityUuid}:new`
+    ? `${activityUuid}:new:${inputData.dataPoint.date ?? ""}:${[...(inputData.dataPoint.tags ?? [])].sort().join(",")}`
     : `${activityUuid}:edit:${inputData.dataPoints
         .map((dp) => dp.uuid)
         .sort()

@@ -171,8 +171,9 @@ const EditDataPoint: FC<EditDataPointProps> = ({ navigation, route }) => {
 
   // Keep the input as a draft, so it survives the screen going away without being saved
   // (the app killed, or a locked activity locking up). There is a single draft: whatever
-  // edit screen was open last overwrites it. Written on every change: when the app is
+  // edit screen was changed last overwrites it. Written on every change: when the app is
   // backgrounded, a locked activity unmounts this screen before anything else could get to it.
+  // Input that is as the screen opened is not worth restoring, so it leaves no draft.
   const setDraft = useEditDraftStore((state) => state.setDraft);
   const clearDraft = useEditDraftStore((state) => state.clearDraft);
   const valuesOf = (pick: (v: (typeof inputValues)[number]) => string) =>
@@ -183,17 +184,22 @@ const EditDataPoint: FC<EditDataPointProps> = ({ navigation, route }) => {
     tags: inputTags,
     values: valuesOf((v) => v.value[0]),
   };
+  // The input as the screen opened, before any draft was restored
+  const initialInput: DraftInput = {
+    day: date,
+    note: note ?? "",
+    tags: tags ?? [],
+    values: valuesOf((v) => v.initial),
+  };
   React.useEffect(() => {
-    setDraft({ ...input, key, unit: activity.unit });
+    if (sameInput(input, initialInput)) {
+      clearDraft(key);
+    } else {
+      setDraft({ ...input, key, unit: activity.unit });
+    }
   }, [key, activity.unit, inputDay, inputNote, inputTags, ...inputValues.map((v) => v.value[0])]);
 
   React.useEffect(() => {
-    const initialInput: DraftInput = {
-      day: date,
-      note: note ?? "",
-      tags: tags ?? [],
-      values: valuesOf((v) => v.initial),
-    };
     if (restored !== null && !sameInput(input, initialInput)) {
       ToastAndroid.show("Restored unsaved changes", ToastAndroid.SHORT);
     }

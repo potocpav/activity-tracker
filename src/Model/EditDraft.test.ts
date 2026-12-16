@@ -24,10 +24,18 @@ describe("draftKey", () => {
     assert.equal(new Set(keys).size, keys.length);
   });
 
-  test("a new data point matches whatever it was prefilled with", () => {
+  test("a new data point matches its starting day and tags", () => {
     assert.equal(
+      draftKey("a", { type: "new", dataPoint: { date: "2026-01-01", tags: ["x", "y"] } }),
+      draftKey("a", { type: "new", dataPoint: { date: "2026-01-01", tags: ["y", "x"] } }),
+    );
+    assert.notEqual(
       draftKey("a", { type: "new", dataPoint: { date: "2026-01-01" } }),
-      draftKey("a", { type: "new", dataPoint: { date: "2026-02-02", tags: ["x"] } }),
+      draftKey("a", { type: "new", dataPoint: { date: "2026-01-01", tags: ["x"] } }),
+    );
+    assert.notEqual(
+      draftKey("a", { type: "new", dataPoint: { date: "2026-01-01" } }),
+      draftKey("a", { type: "new", dataPoint: { date: "2026-01-02" } }),
     );
   });
 });
