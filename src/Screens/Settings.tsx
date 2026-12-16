@@ -296,6 +296,13 @@ const Settings = () => {
 
           <ListSection title="Data">
             <ListItem
+              title="Tabs"
+              description="Group activities into tabs: add, rename, reorder or delete them."
+              onPress={() => navigation.navigate("EditTabs" as never)}
+              icon="tab"
+              right={<ListIcon name="chevron-right" />}
+            />
+            <ListItem
               title="Data Export"
               description={
                 exportLockedActivities

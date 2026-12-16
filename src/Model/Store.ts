@@ -34,7 +34,6 @@ import {
   GraphType,
   DataFilter,
   NewActivity,
-  TabTarget,
 } from "./StoreTypes";
 import { areUnitsEqual } from "./Unit";
 import { persist, createJSONStorage } from "zustand/middleware";
@@ -155,6 +154,23 @@ const useStore = create<State>()(
         set((state: State) => Ops.addTab(state, name, activities, env));
       },
 
+      /** Adds an empty tab after all others, and returns its uuid. */
+      addTab: (name: string): string => {
+        const uuid = env.newUuid();
+        set((state: State) => Ops.addTab(state, name, [], env, uuid));
+        return uuid;
+      },
+
+      /** Deletes a tab and its activities (not the last tab). */
+      deleteTab: (tabUuid: string) => {
+        set((state: State) => Ops.deleteTab(state, tabUuid, env));
+      },
+
+      /** Moves a tab to the position of another one (see `Ops.moveTab`). */
+      moveTab: (fromUuid: string, toUuid: string) => {
+        set((state: State) => Ops.moveTab(state, fromUuid, toUuid));
+      },
+
       duplicateActivity: (activityUuid: string) => {
         set((state: State) => Ops.duplicateActivity(state, activityUuid, env));
       },
@@ -163,13 +179,17 @@ const useStore = create<State>()(
         set((state: State) => Ops.deleteActivity(state, activityUuid, env));
       },
 
-      /** Adds an activity at the end of the target tab, which becomes the current tab. */
-      createActivity: (target: TabTarget, activity: NewActivity) => {
-        set((state: State) => Ops.createActivity(state, target, activity, env));
+      deleteActivities: (activityUuids: string[]) => {
+        set((state: State) => Ops.deleteActivities(state, activityUuids, env));
       },
 
-      moveActivitiesToTab: (activityUuids: string[], target: TabTarget) => {
-        set((state: State) => Ops.moveActivitiesToTab(state, activityUuids, target, env));
+      /** Adds an activity at the end of a tab, which becomes the current tab. */
+      createActivity: (tabUuid: string, activity: NewActivity) => {
+        set((state: State) => Ops.createActivity(state, tabUuid, activity));
+      },
+
+      moveActivitiesToTab: (activityUuids: string[], tabUuid: string) => {
+        set((state: State) => Ops.moveActivitiesToTab(state, activityUuids, tabUuid));
       },
 
       /** Replaces an activity's fields, keeping where it is listed. */

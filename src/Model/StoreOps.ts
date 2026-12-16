@@ -1,13 +1,4 @@
-import type {
-  ActivityTab,
-  ActivityType,
-  DataPoint,
-  NewActivity,
-  SetTag,
-  TabTarget,
-  Tag,
-  Tombstone,
-} from "./StoreTypes";
+import type { ActivityTab, ActivityType, DataPoint, NewActivity, SetTag, Tag, Tombstone } from "./StoreTypes";
 import type { Env } from "./Uuid";
 import { byOrder, keyBetween, keysBetween } from "./Order.ts";
 
@@ -66,72 +57,26 @@ const appendToTab = (model: Model, tabUuid: string, activity: NewActivity): Acti
   return { ...activity, tabUuid, order: keyBetween(last?.order ?? null, null) };
 };
 
-/** Resolves a target to an existing tab, creating the tab if it is a new one. */
-const resolveTarget = (model: Model, target: TabTarget, env: Env): { model: Model; tabUuid: string } => {
-  if (target.type === "tab") {
-    return { model, tabUuid: target.tabUuid };
-  }
-  const first = model.tabs[0]?.order ?? null;
-  const last = model.tabs.at(-1)?.order ?? null;
-  const tab: ActivityTab = {
-    uuid: env.newUuid(),
-    name: "Activities",
-    order: target.position === "first" ? keyBetween(null, first) : keyBetween(last, null),
-  };
-  const tabs = target.position === "first" ? [tab, ...model.tabs] : [...model.tabs, tab];
-  return { model: { ...model, tabs }, tabUuid: tab.uuid };
-};
+/** The tab to put things in: the given one if it exists, otherwise the first. */
+const existingTab = (model: Model, tabUuid: string): string =>
+  model.tabs.some((tab) => tab.uuid === tabUuid) ? tabUuid : model.tabs[0].uuid;
 
-/**
- * Removes empty tabs from both ends of the tab list, keeping at least one tab. Empty tabs
- * in between stay: the user may be about to fill them. The current tab moves to its
- * nearest remaining neighbour if it was removed.
- */
-export const trimEdgeTabs = (model: Model, env: Env): Model => {
-  const isEmpty = (tab: ActivityTab) => !Object.values(model.activities).some((a) => a.tabUuid === tab.uuid);
-  let start = 0;
-  let end = model.tabs.length;
-  while (end - start > 1 && isEmpty(model.tabs[start])) start++;
-  while (end - start > 1 && isEmpty(model.tabs[end - 1])) end--;
-  if (start === 0 && end === model.tabs.length) {
-    return model;
-  }
-  const kept = model.tabs.slice(start, end);
-  const removed = [...model.tabs.slice(0, start), ...model.tabs.slice(end)];
-  let currentTabUuid = model.currentTabUuid;
-  const currentIndex = model.tabs.findIndex((tab) => tab.uuid === currentTabUuid);
-  if (currentIndex !== -1 && (currentIndex < start || currentIndex >= end)) {
-    currentTabUuid = (currentIndex < start ? kept[0] : kept[kept.length - 1]).uuid;
-  }
-  return {
-    ...model,
-    tabs: kept,
-    currentTabUuid,
-    deletedTabs: withTombstones(
-      model.deletedTabs,
-      removed.map((tab) => tab.uuid),
-      env,
-    ),
-  };
-};
-
-/** Adds an activity at the end of the target tab, and makes that tab the current one. */
-export const createActivity = (model: Model, target: TabTarget, activity: NewActivity, env: Env): Model => {
-  const resolved = resolveTarget(model, target, env);
-  const placed = appendToTab(resolved.model, resolved.tabUuid, activity);
-  return trimEdgeTabs(
-    {
-      ...resolved.model,
-      activities: { ...resolved.model.activities, [placed.uuid]: placed },
-      currentTabUuid: resolved.tabUuid,
-    },
-    env,
-  );
+/** Adds an activity at the end of a tab, and makes that tab the current one. */
+export const createActivity = (model: Model, tabUuid: string, activity: NewActivity): Model => {
+  const target = existingTab(model, tabUuid);
+  const placed = appendToTab(model, target, activity);
+  return { ...model, activities: { ...model.activities, [placed.uuid]: placed }, currentTabUuid: target };
 };
 
 /** Adds a tab after all others, holding the given activities in the given order. */
-export const addTab = (model: Model, name: string, activities: NewActivity[], env: Env): Model => {
-  const tab: ActivityTab = { uuid: env.newUuid(), name, order: keyBetween(model.tabs.at(-1)?.order ?? null, null) };
+export const addTab = (
+  model: Model,
+  name: string,
+  activities: NewActivity[],
+  env: Env,
+  uuid: string = env.newUuid(),
+): Model => {
+  const tab: ActivityTab = { uuid, name, order: keyBetween(model.tabs.at(-1)?.order ?? null, null) };
   const orders = keysBetween(null, null, activities.length);
   const placed = Object.fromEntries(
     activities.map((activity, i) => [activity.uuid, { ...activity, tabUuid: tab.uuid, order: orders[i] }]),
@@ -144,17 +89,74 @@ export const renameTab = (model: Model, tabUuid: string, name: string): Model =>
   tabs: model.tabs.map((tab) => (tab.uuid === tabUuid ? { ...tab, name } : tab)),
 });
 
-/** Deletes an activity, recording a tombstone for it (not for its data points or tags). */
-export const deleteActivity = (model: Model, activityUuid: string, env: Env): Model => {
-  if (!(activityUuid in model.activities)) {
+/**
+ * Deletes a tab together with its activities, recording tombstones for the tab and the
+ * activities. The last tab cannot be deleted. If it was the current tab, the next one
+ * (or else the previous one) becomes current.
+ */
+export const deleteTab = (model: Model, tabUuid: string, env: Env): Model => {
+  const index = model.tabs.findIndex((tab) => tab.uuid === tabUuid);
+  if (index === -1 || model.tabs.length <= 1) {
     return model;
   }
-  const { [activityUuid]: _, ...activities } = model.activities;
-  return trimEdgeTabs(
-    { ...model, activities, deletedActivities: withTombstones(model.deletedActivities, [activityUuid], env) },
-    env,
-  );
+  const tabs = model.tabs.filter((tab) => tab.uuid !== tabUuid);
+  const removed = Object.values(model.activities)
+    .filter((activity) => activity.tabUuid === tabUuid)
+    .map((activity) => activity.uuid);
+  const currentTabUuid =
+    model.currentTabUuid === tabUuid || !tabs.some((tab) => tab.uuid === model.currentTabUuid)
+      ? tabs[Math.min(index, tabs.length - 1)].uuid
+      : model.currentTabUuid;
+  return {
+    ...deleteActivities(model, removed, env),
+    tabs,
+    currentTabUuid,
+    deletedTabs: withTombstones(model.deletedTabs, [tabUuid], env),
+  };
 };
+
+/**
+ * The order key that moves `fromUuid` to the position of `toUuid` among ordered items:
+ * after it when moving down, before it when moving up, as dropping a dragged item does.
+ * Null if there is nothing to move.
+ */
+const movedKey = (items: { uuid: string; order: string }[], fromUuid: string, toUuid: string): string | null => {
+  const moved = items.find((item) => item.uuid === fromUuid);
+  const target = items.find((item) => item.uuid === toUuid);
+  if (moved === undefined || target === undefined || fromUuid === toUuid) {
+    return null;
+  }
+  const others = byOrder(items).filter((item) => item.uuid !== fromUuid);
+  const targetIndex = others.findIndex((item) => item.uuid === toUuid);
+  const [before, after] =
+    moved.order < target.order
+      ? [others[targetIndex], others[targetIndex + 1]]
+      : [others[targetIndex - 1], others[targetIndex]];
+  return keyBetween(before?.order ?? null, after?.order ?? null);
+};
+
+/** Moves a tab to the position of another one (see `movedKey`). Only its key changes. */
+export const moveTab = (model: Model, fromUuid: string, toUuid: string): Model => {
+  const order = movedKey(model.tabs, fromUuid, toUuid);
+  if (order === null) {
+    return model;
+  }
+  return { ...model, tabs: byOrder(model.tabs.map((tab) => (tab.uuid === fromUuid ? { ...tab, order } : tab))) };
+};
+
+/** Deletes activities, recording tombstones for them (not for their data points or tags). */
+export const deleteActivities = (model: Model, activityUuids: string[], env: Env): Model => {
+  const removed = activityUuids.filter((uuid) => uuid in model.activities);
+  if (removed.length === 0) {
+    return model;
+  }
+  const gone = new Set(removed);
+  const activities = Object.fromEntries(Object.entries(model.activities).filter(([uuid]) => !gone.has(uuid)));
+  return { ...model, activities, deletedActivities: withTombstones(model.deletedActivities, removed, env) };
+};
+
+export const deleteActivity = (model: Model, activityUuid: string, env: Env): Model =>
+  deleteActivities(model, [activityUuid], env);
 
 /** A copy of an activity with new uuids for it, its data points and its tags. */
 export const copyWithNewUuids = <A extends NewActivity>(activity: A, env: Env): A => ({
@@ -176,43 +178,38 @@ export const duplicateActivity = (model: Model, activityUuid: string, env: Env):
   return { ...model, activities: { ...model.activities, [copy.uuid]: copy } };
 };
 
-/**
- * Moves an activity to the position of another one in the same tab: after it when moving
- * down, before it when moving up, as dropping a dragged card does. Only the moved
- * activity's key changes.
- */
+/** Moves an activity to the position of another one in its tab (see `movedKey`). Only its key changes. */
 export const moveActivity = (model: Model, fromUuid: string, toUuid: string): Model => {
   const moved = model.activities[fromUuid];
   const target = model.activities[toUuid];
-  if (moved === undefined || target === undefined || fromUuid === toUuid || moved.tabUuid !== target.tabUuid) {
+  if (moved === undefined || target === undefined || moved.tabUuid !== target.tabUuid) {
     return model;
   }
-  const others = tabActivities(model.activities, moved.tabUuid).filter((a) => a.uuid !== fromUuid);
-  const targetIndex = others.findIndex((a) => a.uuid === toUuid);
-  const movingDown = moved.order < target.order;
-  const [before, after] = movingDown
-    ? [others[targetIndex], others[targetIndex + 1]]
-    : [others[targetIndex - 1], others[targetIndex]];
-  const order = keyBetween(before?.order ?? null, after?.order ?? null);
+  const order = movedKey(tabActivities(model.activities, moved.tabUuid), fromUuid, toUuid);
+  if (order === null) {
+    return model;
+  }
   return { ...model, activities: { ...model.activities, [fromUuid]: { ...moved, order } } };
 };
 
-/** Moves activities to the end of the target tab, keeping their relative order. */
-export const moveActivitiesToTab = (model: Model, activityUuids: string[], target: TabTarget, env: Env): Model => {
-  const resolved = resolveTarget(model, target, env);
+/** Moves activities to the end of a tab, keeping their relative order. */
+export const moveActivitiesToTab = (model: Model, activityUuids: string[], tabUuid: string): Model => {
+  if (!model.tabs.some((tab) => tab.uuid === tabUuid)) {
+    return model;
+  }
   const moving = byOrder(activityUuids.map((uuid) => model.activities[uuid]).filter((a) => a !== undefined)).filter(
-    (a) => a.tabUuid !== resolved.tabUuid,
+    (a) => a.tabUuid !== tabUuid,
   );
   if (moving.length === 0) {
     return model;
   }
-  const last = tabActivities(resolved.model.activities, resolved.tabUuid).at(-1);
+  const last = tabActivities(model.activities, tabUuid).at(-1);
   const orders = keysBetween(last?.order ?? null, null, moving.length);
-  const activities = { ...resolved.model.activities };
+  const activities = { ...model.activities };
   moving.forEach((activity, i) => {
-    activities[activity.uuid] = { ...activity, tabUuid: resolved.tabUuid, order: orders[i] };
+    activities[activity.uuid] = { ...activity, tabUuid, order: orders[i] };
   });
-  return trimEdgeTabs({ ...resolved.model, activities }, env);
+  return { ...model, activities };
 };
 
 /** Replaces one activity using `f`, if it exists. */

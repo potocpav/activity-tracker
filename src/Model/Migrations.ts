@@ -19,7 +19,7 @@ const fillMissingUuidsLegacy = (persisted: any) => {
   });
 };
 
-export const version = 40;
+export const version = 41;
 
 export const migrate = (persisted: any, version: number) => {
   if (version < 6) {
@@ -222,6 +222,10 @@ export const migrate = (persisted: any, version: number) => {
     // Tabs and activities by uuid, positions as fractional keys, tags with uuids, and
     // tombstones for deletions: the model that exports can be merged on.
     persisted = normalizeLegacyState(persisted, newUuid);
+  }
+  if (version < 41) {
+    // A hint added after the user's hints were first seeded: activate it for them too
+    persisted.activeHints = [...(persisted.activeHints ?? []), "group_tabs"];
   }
   return persisted;
 };

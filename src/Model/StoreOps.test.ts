@@ -39,7 +39,7 @@ const abcd = () => {
   let model = Ops.emptyModel(env);
   const tab = model.tabs[0].uuid;
   for (const name of ["a", "b", "c", "d"]) {
-    model = Ops.createActivity(model, { type: "tab", tabUuid: tab }, activity(name), env);
+    model = Ops.createActivity(model, tab, activity(name));
   }
   return { env, model, tab };
 };
@@ -68,6 +68,17 @@ describe("order keys", () => {
   });
 });
 
+/** abcd(), plus a second tab "two" holding x, and an empty third tab "three". */
+const threeTabs = () => {
+  const { env, model, tab } = abcd();
+  let m = Ops.addTab(model, "two", [], env, "two");
+  m = Ops.createActivity(m, "two", activity("x"));
+  m = Ops.addTab(m, "three", [], env, "three");
+  return { env, model: { ...m, currentTabUuid: tab }, tab };
+};
+
+const tabNames = (model: Ops.Model) => model.tabs.map((t) => t.name);
+
 describe("creating activities", () => {
   test("appends to the tab and makes it current", () => {
     const { model, tab } = abcd();
@@ -76,64 +87,86 @@ describe("creating activities", () => {
     assert.equal(model.activities["a"].tabUuid, tab);
   });
 
-  test("creates a new first or last tab", () => {
-    const { env, model, tab } = abcd();
-    const first = Ops.createActivity(model, { type: "newTab", position: "first" }, activity("x"), env);
-    assert.equal(first.tabs.length, 2);
-    assert.equal(first.tabs[1].uuid, tab);
-    assert.ok(compareOrder(first.tabs[0].order, first.tabs[1].order) < 0);
-    assert.deepEqual(names(first, first.tabs[0].uuid), ["x"]);
-    assert.equal(first.currentTabUuid, first.tabs[0].uuid);
+  test("falls back to the first tab when the tab does not exist", () => {
+    const { model, tab } = abcd();
+    const after = Ops.createActivity(model, "gone", activity("x"));
+    assert.equal(after.activities["x"].tabUuid, tab);
+  });
+});
 
-    const last = Ops.createActivity(model, { type: "newTab", position: "last" }, activity("y"), env);
-    assert.equal(last.tabs[0].uuid, tab);
-    assert.ok(compareOrder(last.tabs[0].order, last.tabs[1].order) < 0);
-    assert.deepEqual(names(last, last.tabs[1].uuid), ["y"]);
+describe("tabs", () => {
+  test("a new tab goes last, empty or holding the given activities in order", () => {
+    const { env, model } = abcd();
+    let m = Ops.addTab(model, "two", [], env, "two");
+    m = Ops.addTab(m, "imported", [activity("p"), activity("q")], env, "imp");
+    assert.deepEqual(tabNames(m), ["Activities", "two", "imported"]);
+    assert.ok(compareOrder(m.tabs[1].order, m.tabs[2].order) < 0);
+    assert.deepEqual(names(m, "two"), []);
+    assert.deepEqual(names(m, "imp"), ["p", "q"]);
+  });
+
+  test("renaming keeps the uuid and order", () => {
+    const { model } = threeTabs();
+    const after = Ops.renameTab(model, "two", "Sport");
+    assert.deepEqual(after.tabs[1], { ...model.tabs[1], name: "Sport" });
+  });
+
+  test("moving a tab changes only its key", () => {
+    const { model } = threeTabs();
+    const down = Ops.moveTab(model, model.tabs[0].uuid, "three");
+    assert.deepEqual(tabNames(down), ["two", "three", "Activities"]);
+    assert.equal(down.tabs[0].order, model.tabs[1].order);
+    assert.equal(down.tabs[1].order, model.tabs[2].order);
+    const up = Ops.moveTab(model, "three", "two");
+    assert.deepEqual(tabNames(up), ["Activities", "three", "two"]);
+  });
+
+  test("deleting a tab deletes its activities, with tombstones for all", () => {
+    const { env, model } = threeTabs();
+    const after = Ops.deleteTab(model, "two", env);
+    assert.deepEqual(tabNames(after), ["Activities", "three"]);
+    assert.equal(after.activities["x"], undefined);
+    assert.deepEqual(
+      after.deletedTabs.map((t) => t.uuid),
+      ["two"],
+    );
+    assert.deepEqual(
+      after.deletedActivities.map((t) => t.uuid),
+      ["x"],
+    );
+    assert.deepEqual(Object.keys(after.activities).sort(), ["a", "b", "c", "d"]);
+  });
+
+  test("deleting the current tab selects the next one, or else the previous one", () => {
+    const { env, model } = threeTabs();
+    assert.equal(Ops.deleteTab({ ...model, currentTabUuid: "two" }, "two", env).currentTabUuid, "three");
+    assert.equal(Ops.deleteTab({ ...model, currentTabUuid: "three" }, "three", env).currentTabUuid, "two");
+    assert.equal(Ops.deleteTab(model, "two", env).currentTabUuid, model.currentTabUuid);
+  });
+
+  test("the last tab cannot be deleted", () => {
+    const { env, model, tab } = abcd();
+    assert.equal(Ops.deleteTab(model, tab, env), model);
   });
 });
 
 describe("deleting activities", () => {
-  test("records a tombstone", () => {
+  test("records a tombstone and leaves the tab", () => {
     const { env, model, tab } = abcd();
     const after = Ops.deleteActivity(model, "b", env);
     assert.deepEqual(names(after, tab), ["a", "c", "d"]);
     assert.deepEqual(after.deletedActivities, [{ uuid: "b", deletedAt: "2026-12-16T10:00:00.000Z" }]);
+    assert.equal(Ops.deleteActivities(after, ["a", "c", "d"], env).tabs.length, 1);
   });
 
-  test("removes an emptied tab at the edge, with a tombstone, and moves the current tab", () => {
+  test("deletes several at once, ignoring unknown ones", () => {
     const { env, model, tab } = abcd();
-    let m = Ops.createActivity(model, { type: "newTab", position: "last" }, activity("x"), env);
-    const lastTab = m.tabs[1].uuid;
-    assert.equal(m.currentTabUuid, lastTab);
-    m = Ops.deleteActivity(m, "x", env);
+    const after = Ops.deleteActivities(model, ["d", "gone", "a"], env);
+    assert.deepEqual(names(after, tab), ["b", "c"]);
     assert.deepEqual(
-      m.tabs.map((t) => t.uuid),
-      [tab],
+      after.deletedActivities.map((t) => t.uuid),
+      ["d", "a"],
     );
-    assert.deepEqual(
-      m.deletedTabs.map((t) => t.uuid),
-      [lastTab],
-    );
-    assert.equal(m.currentTabUuid, tab);
-  });
-
-  test("keeps an emptied tab in the middle", () => {
-    const { env, model } = abcd();
-    let m = Ops.createActivity(model, { type: "newTab", position: "last" }, activity("x"), env);
-    m = Ops.createActivity(m, { type: "newTab", position: "last" }, activity("y"), env);
-    const middle = m.tabs[1].uuid;
-    m = Ops.deleteActivity(m, "x", env);
-    assert.equal(m.tabs.length, 3);
-    assert.equal(m.tabs[1].uuid, middle);
-    assert.deepEqual(m.deletedTabs, []);
-  });
-
-  test("keeps the last remaining tab even when empty", () => {
-    const env = testEnv();
-    let m = Ops.emptyModel(env);
-    m = Ops.createActivity(m, { type: "tab", tabUuid: m.tabs[0].uuid }, activity("a"), env);
-    m = Ops.deleteActivity(m, "a", env);
-    assert.equal(m.tabs.length, 1);
   });
 
   test("deleting twice keeps one tombstone", () => {
@@ -201,44 +234,23 @@ describe("reordering", () => {
 
 describe("moving activities between tabs", () => {
   test("appends them to the target, keeping their relative order", () => {
-    const { env, model, tab } = abcd();
-    let m = Ops.createActivity(model, { type: "newTab", position: "last" }, activity("x"), env);
-    const other = m.tabs[1].uuid;
-    m = Ops.moveActivitiesToTab(m, ["d", "b"], { type: "tab", tabUuid: other }, env);
+    const { model, tab } = threeTabs();
+    const m = Ops.moveActivitiesToTab(model, ["d", "b"], "two");
     assert.deepEqual(names(m, tab), ["a", "c"]);
-    assert.deepEqual(names(m, other), ["x", "b", "d"]);
+    assert.deepEqual(names(m, "two"), ["x", "b", "d"]);
   });
 
-  test("removes the source tab when emptied at the edge, with a tombstone", () => {
-    const env = testEnv();
-    let m = Ops.emptyModel(env);
-    const first = m.tabs[0].uuid;
-    m = Ops.createActivity(m, { type: "tab", tabUuid: first }, activity("a"), env);
-    m = Ops.createActivity(m, { type: "newTab", position: "last" }, activity("b"), env);
-    const second = m.tabs[1].uuid;
-    m = Ops.moveActivitiesToTab(m, ["b"], { type: "tab", tabUuid: first }, env);
-    assert.deepEqual(
-      m.tabs.map((t) => t.uuid),
-      [first],
-    );
-    assert.deepEqual(
-      m.deletedTabs.map((t) => t.uuid),
-      [second],
-    );
-    assert.deepEqual(names(m, first), ["a", "b"]);
-  });
-
-  test("into a new first tab, keeping the emptied source now between two tabs", () => {
-    const env = testEnv();
-    let m = Ops.emptyModel(env);
-    const first = m.tabs[0].uuid;
-    m = Ops.createActivity(m, { type: "tab", tabUuid: first }, activity("a"), env);
-    m = Ops.createActivity(m, { type: "newTab", position: "last" }, activity("b"), env);
-    m = Ops.moveActivitiesToTab(m, ["a"], { type: "newTab", position: "first" }, env);
+  test("keeps the emptied source tab", () => {
+    const { model, tab } = threeTabs();
+    const m = Ops.moveActivitiesToTab(model, ["x"], tab);
     assert.equal(m.tabs.length, 3);
-    assert.equal(m.tabs[1].uuid, first);
-    assert.deepEqual(names(m, m.tabs[0].uuid), ["a"]);
-    assert.deepEqual(names(m, first), []);
+    assert.deepEqual(names(m, "two"), []);
+    assert.deepEqual(m.deletedTabs, []);
+  });
+
+  test("ignores a tab that does not exist", () => {
+    const { model } = threeTabs();
+    assert.equal(Ops.moveActivitiesToTab(model, ["a"], "gone"), model);
   });
 });
 

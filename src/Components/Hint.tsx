@@ -48,6 +48,11 @@ const hintInfo = (hint: HintType) => {
         text: ["You can reorder activities by long-pressing and dragging an activity."],
         arrowPos: 0.5,
       };
+    case "group_tabs":
+      return {
+        text: ["Group activities into tabs: long-press an activity, then use the move button above."],
+        arrowPos: 0.5,
+      };
     case "save_data_point":
       return {
         text: ["Save the data point (✓), or save and clone (✓+)"],

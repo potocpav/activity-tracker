@@ -4,7 +4,6 @@ import Menu from "../Components/Menu";
 import {
   ActivityType,
   NewActivity,
-  TabTarget,
   SetTag,
   Tag,
   SubUnit,
@@ -50,9 +49,9 @@ const isSupersetOf = (set1: Set<string>, set2: Set<string>) => {
 };
 
 const EditActivity: FC<EditActivityProps> = ({ navigation, route }) => {
-  // An existing activity is edited by uuid; a new one is created in the target tab
+  // An existing activity is edited by uuid; a new one is created in the given tab
   const activityUuid: string | undefined = route.params.activityUuid;
-  const target: TabTarget | undefined = route.params.target;
+  const tabUuid: string | undefined = route.params.tabUuid;
   const activity: ActivityType | null =
     useStore((state: State) => (activityUuid === undefined ? undefined : state.activities[activityUuid])) ?? null;
   const palette = useThemePalette();
@@ -290,7 +289,7 @@ const EditActivity: FC<EditActivityProps> = ({ navigation, route }) => {
         special: specialType === "ble_scale" ? { type: "ble_scale", minWeight: bleMinWeightNumber } : null,
         locked: lockedInput,
       };
-      createActivity(target ?? { type: "newTab", position: "last" }, updatedActivity);
+      createActivity(tabUuid ?? useStore.getState().currentTabUuid ?? "", updatedActivity);
       savedUuid = updatedActivity.uuid;
     } else {
       const updatedActivity: ActivityType = {

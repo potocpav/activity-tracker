@@ -273,6 +273,7 @@ export type WeekStart = "sunday" | "monday";
 export type HintType =
   | "hello"
   | "reorder_activities"
+  | "group_tabs"
   | "add_data_point"
   | "overview_edit_hint"
   | "rename_calendar"
@@ -284,7 +285,7 @@ export type HintType =
 // hint sequencing. Must contain all hints.
 export const hintDependencyChains: HintType[][] = [
   // Activities screen
-  ["hello", "reorder_activities"],
+  ["hello", "reorder_activities", "group_tabs"],
   // Activity screen
   ["add_data_point", "calendar_introduction", "overview_edit_hint", "quick_check_daily_activity", "rename_calendar"],
   // Edit activity screen
@@ -309,8 +310,6 @@ export type ActivityTab = {
 };
 
 /** Where a new or moved activity goes: an existing tab, or a new tab before / after all others. */
-export type TabTarget = { type: "tab"; tabUuid: string } | { type: "newTab"; position: "first" | "last" };
-
 /**
  * Records that a tab, activity, data point or tag was deleted, so that merging an older
  * export does not bring it back. Holds no data, only what was deleted and when.

@@ -15,6 +15,7 @@ import { useAppTheme } from "./Model/Theme";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import EditStat from "./Screens/EditStat";
 import EditFilter from "./Screens/EditFilter";
+import EditTabs from "./Screens/EditTabs";
 import BleConnectionModal from "./Components/BleConnectionModal";
 import DragUnlockOverlay from "./Components/DragUnlockOverlay";
 import { enableFreeze } from "react-native-screens";
@@ -71,6 +72,7 @@ const App = () => {
                 <Stack.Screen name="Activity" component={Activity} />
                 <Stack.Screen name="ActivityData" component={ActivityData} options={{ title: "Data Points" }} />
                 <Stack.Screen name="Settings" component={Settings} options={{ title: "Settings" }} />
+                <Stack.Screen name="EditTabs" component={EditTabs} options={{ title: "Tabs" }} />
               </Stack.Group>
               <Stack.Group screenOptions={{ presentation: "modal" }}>
                 <Stack.Screen name="EditDataPoint" component={EditDataPoint} options={{ title: "Edit Data Point" }} />
