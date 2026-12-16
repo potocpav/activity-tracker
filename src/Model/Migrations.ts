@@ -11,8 +11,22 @@ import {
   defaultDataFilter,
 } from "./StoreTypes";
 import { day, fromISODate } from "./Date";
+import * as Crypto from "expo-crypto";
 
-export const version = 38;
+// Tabs get uuids too, as in later versions
+const fillMissingUuids = (persisted: any) => {
+  persisted.activities.forEach((tab: any) => {
+    tab.uuid ??= Crypto.randomUUID();
+    tab.activities.forEach((activity: any) => {
+      activity.uuid ??= Crypto.randomUUID();
+      activity.dataPoints.forEach((dp: any) => {
+        dp.uuid ??= Crypto.randomUUID();
+      });
+    });
+  });
+};
+
+export const version = 39;
 
 export const migrate = (persisted: any, version: number) => {
   if (version < 6) {
@@ -206,6 +220,10 @@ export const migrate = (persisted: any, version: number) => {
         activity.dataPoints = activity.dataPoints.filter((dp: DataPoint) => fromISODate(dp.date) !== null);
       });
     });
+  }
+  if (version < 39) {
+    // Exporting stripped the uuids from the live data, so they may be missing
+    fillMissingUuids(persisted);
   }
   return persisted;
 };

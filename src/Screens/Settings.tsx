@@ -88,8 +88,10 @@ const Settings = () => {
   const toggleForceBiometrics = () => withAuthentication(() => setForceBiometrics(!forceBiometrics));
 
   const exportData = async () => {
-    const stateWithoutUuids = stripUuids({ ...state });
-    const data = JSON.stringify({ ...partialize(stateWithoutUuids), version: version }, null, 2);
+    // Strip the uuids from a deep copy: stripping them from the live state left every
+    // data point without one, and deleting one point then deleted them all
+    const stateWithoutUuids = stripUuids(JSON.parse(JSON.stringify(partialize(state))));
+    const data = JSON.stringify({ ...stateWithoutUuids, version: version }, null, 2);
     const file = new File(Paths.cache, `activities-${dayToISO(D.today())}.json`);
     try {
       if (file.exists) {

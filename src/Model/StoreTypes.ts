@@ -352,6 +352,9 @@ export const dayFromISO = (date: ISODate): D.Day => D.fromISODate(date) ?? D.far
 /** Writes a day for storage. */
 export const dayToISO = (day: D.Day): ISODate => D.toISODate(day)!;
 
+/** A usable uuid: a non-empty string. Data from older versions may lack them. */
+export const isUuid = (uuid: unknown): uuid is string => typeof uuid === "string" && uuid !== "";
+
 export const generateUuids = (state: State) => {
   state.activities.forEach((tab: ActivityTab, tabId: number) => {
     tab.activities.forEach((activity: ActivityType, activityId: number) => {

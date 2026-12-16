@@ -36,6 +36,7 @@ import {
   StatValue,
   GraphType,
   DataFilter,
+  isUuid,
 } from "./StoreTypes";
 import { areUnitsEqual } from "./Unit";
 import { persist, createJSONStorage } from "zustand/middleware";
@@ -711,10 +712,11 @@ const useStore = create<State>()(
               delete updatedDataPoint.tags;
             }
             const updatedDataPoints = [...activity.dataPoints];
-            const dataPointIndex =
-              dataPointUuid !== undefined
-                ? updatedDataPoints.findIndex((dp: DataPoint) => dp.uuid === dataPointUuid)
-                : undefined;
+            // The edited point, found by uuid; a missing uuid matches no point
+            const foundIndex = isUuid(dataPointUuid)
+              ? updatedDataPoints.findIndex((dp: DataPoint) => dp.uuid === dataPointUuid)
+              : -1;
+            const dataPointIndex = foundIndex === -1 ? undefined : foundIndex;
             const updatedDay = dayFromISO(updatedDataPoint.date);
             if (dataPointIndex !== undefined) {
               if (D.compare(updatedDay, dayFromISO(updatedDataPoints[dataPointIndex].date)) == 0) {
@@ -777,8 +779,12 @@ const useStore = create<State>()(
       deleteActivityDataPointsByUuid: (activityPath: ActivityPath, uuids: string[]) => {
         set((state: State) =>
           mapActivity(state, activityPath, (activity: ActivityType) => {
-            const uuidSet = new Set(uuids);
-            const updatedDataPoints = activity.dataPoints.filter((dp: DataPoint) => !uuidSet.has(dp.uuid));
+            // A missing uuid matches nothing: deleting "the point whose uuid is undefined"
+            // used to delete every point that had lost its uuid
+            const uuidSet = new Set(uuids.filter(isUuid));
+            const updatedDataPoints = activity.dataPoints.filter(
+              (dp: DataPoint) => !(isUuid(dp.uuid) && uuidSet.has(dp.uuid)),
+            );
             return { ...activity, dataPoints: updatedDataPoints };
           }),
         );
