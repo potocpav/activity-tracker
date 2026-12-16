@@ -46,6 +46,10 @@
 - Show the number of shown and total points on the data screen, and color the filter icon when filtering is active
 - Step the data point date with arrows, and show the day's name
 
+### 3.8.3 (2026-12-16)
+
+- Fixed a bug where, after exporting data, deleting one data point could delete all data points of the activity, and editing one could duplicate it
+
 ### 3.8.2 (2026-11-19)
 
 - Added obfuscation, upgraded expo
