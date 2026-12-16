@@ -234,6 +234,7 @@ const Settings = () => {
         }
         addActivityTab("Loop Habits", activities);
         ToastAndroid.show("Imported habits into a new tab", ToastAndroid.SHORT);
+        navigation.navigate("Activities" as never);
       } catch (error) {
         console.error(error);
         Alert.alert((error as Error).name, (error as Error).message);
