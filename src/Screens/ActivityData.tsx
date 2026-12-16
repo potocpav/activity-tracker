@@ -118,17 +118,18 @@ const DataPointContainer = (props: {
       style={[
         {
           padding: 6,
-          backgroundColor: props.selected ? (props.theme.black ? props.theme.elevation2 : props.theme.elevation3):
-            (props.theme.black ? props.theme.background : props.theme.elevation2),
+          backgroundColor: props.selected
+            ? props.theme.black
+              ? props.theme.elevation2
+              : props.theme.elevation3
+            : props.theme.black
+              ? props.theme.background
+              : props.theme.elevation2,
           margin: 4,
           borderRadius: 15,
           elevation: 2,
           borderWidth: StyleSheet.hairlineWidth,
-          borderColor: props.selected
-            ? props.theme.primary
-            : props.theme.black
-              ? props.theme.outline
-              : "transparent",
+          borderColor: props.selected ? props.theme.primary : props.theme.black ? props.theme.outline : "transparent",
         },
         props.style,
       ]}
@@ -427,9 +428,7 @@ const DataPointSectionHeader = ({
 
 const ActivityData = ({ navigation, route }: ActivityDataProps) => {
   const { activityUuid, day }: { activityUuid: string; day: ISODate | undefined } = route.params;
-  const activity: ActivityType = useStore(
-    (state: State) => state.activities[activityUuid],
-  );
+  const activity: ActivityType = useStore((state: State) => state.activities[activityUuid]);
   const weekStart = useStore((state: State) => state.weekStart);
   const deleteActivityDataPoints = useStore((state: any) => state.deleteActivityDataPoints);
   const theme = useAppTheme(activity.color);
@@ -539,7 +538,12 @@ const ActivityData = ({ navigation, route }: ActivityDataProps) => {
           </Button>
         )}
         <Button onPress={() => navigation.navigate("EditFilter", { activityUuid, day })}>
-          <MaterialCommunityIcons name={filterActive ? "filter" : "filter-outline"} size={24} color={theme.onHeader} />
+          <MaterialCommunityIcons
+            name={filterActive ? "filter" : "filter-outline"}
+            size={24}
+            // In the light theme the header itself wears the activity's color
+            color={filterActive && theme.header !== theme.primary ? theme.primary : theme.onHeader}
+          />
         </Button>
         <Button
           onPress={() =>
@@ -574,7 +578,7 @@ const ActivityData = ({ navigation, route }: ActivityDataProps) => {
         ? formatDate(dayFromISO(day))
         : selectModeActive
           ? selectedPointUuids.length + " selected"
-          : "All data",
+          : pointCount(filteredDataPoints.length, activity.dataPoints.length),
       headerStyle: { backgroundColor: theme.header },
       headerTintColor: theme.onHeader,
       headerBackVisible: !selectModeActive,
@@ -627,6 +631,10 @@ const ActivityData = ({ navigation, route }: ActivityDataProps) => {
   );
 };
 
+// "12 Points", or "5/12 Points" when the filter hides some
+const pointCount = (shown: number, total: number) =>
+  `${shown === total ? "" : `${shown}/`}${total} ${total === 1 ? "Point" : "Points"}`;
+
 const getStyles = (theme: any) =>
   StyleSheet.create({
     container: {
@@ -661,7 +669,7 @@ const getStyles = (theme: any) =>
       backgroundColor: theme.elevation2,
       margin: 4,
       borderRadius: 15,
-      elevation: 2
+      elevation: 2,
     },
   });
 
