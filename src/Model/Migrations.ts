@@ -1,32 +1,25 @@
-import {
-  ActivityType,
-  DataPoint,
-  GraphProps,
-  HintType,
-  allHints,
-  ActivityTab,
-  generateUuids,
-  ISODate,
-  dayToISO,
-  defaultDataFilter,
-} from "./StoreTypes";
+import { GraphProps, HintType, allHints, ISODate, dayToISO, defaultDataFilter } from "./StoreTypes";
 import { day, fromISODate } from "./Date";
-import * as Crypto from "expo-crypto";
+import { newUuid } from "./Uuid";
+import { normalizeLegacyState } from "./Normalize";
 
-// Tabs get uuids too, as in later versions
-const fillMissingUuids = (persisted: any) => {
+/**
+ * Gives a uuid to every tab, activity and data point that lacks one, in place. Works on
+ * the nested shape that states before version 40 have.
+ */
+const fillMissingUuidsLegacy = (persisted: any) => {
   persisted.activities.forEach((tab: any) => {
-    tab.uuid ??= Crypto.randomUUID();
+    tab.uuid ??= newUuid();
     tab.activities.forEach((activity: any) => {
-      activity.uuid ??= Crypto.randomUUID();
+      activity.uuid ??= newUuid();
       activity.dataPoints.forEach((dp: any) => {
-        dp.uuid ??= Crypto.randomUUID();
+        dp.uuid ??= newUuid();
       });
     });
   });
 };
 
-export const version = 39;
+export const version = 40;
 
 export const migrate = (persisted: any, version: number) => {
   if (version < 6) {
@@ -49,12 +42,12 @@ export const migrate = (persisted: any, version: number) => {
     delete persisted.goals;
   }
   if (version < 11) {
-    persisted.activities.forEach((activity: ActivityType) => {
+    persisted.activities.forEach((activity: any) => {
       activity.stats = activity.stats.flat(1);
     });
   }
   if (version < 12) {
-    persisted.activities.forEach((activity: ActivityType) => {
+    persisted.activities.forEach((activity: any) => {
       activity.dataPoints = activity.dataPoints.map((dp: any) => ({
         ...dp,
         date: [dp.date[0], dp.date[1] + 1, dp.date[2]],
@@ -110,7 +103,7 @@ export const migrate = (persisted: any, version: number) => {
     );
   }
   if (version < 21) {
-    persisted.activities.forEach((activity: ActivityType) => {
+    persisted.activities.forEach((activity: any) => {
       activity.graphs = activity.graphs.map((graph: GraphProps) => ({
         ...graph,
         graphType: (graph.graphType as any) === "line-mean" ? "box" : graph.graphType,
@@ -121,7 +114,7 @@ export const migrate = (persisted: any, version: number) => {
     persisted.experimentalFeatures = false;
   }
   if (version < 23) {
-    persisted.activities.forEach((activity: ActivityType) => {
+    persisted.activities.forEach((activity: any) => {
       activity.special = null;
     });
   }
@@ -131,7 +124,7 @@ export const migrate = (persisted: any, version: number) => {
     );
   }
   if (version < 25) {
-    persisted.activities.forEach((activity: ActivityType) => {
+    persisted.activities.forEach((activity: any) => {
       switch (activity.special as string | null) {
         case "ble_scale":
           activity.special = { type: "ble_scale", minWeight: 2 };
@@ -158,7 +151,7 @@ export const migrate = (persisted: any, version: number) => {
     ];
   }
   if (version < 30) {
-    generateUuids(persisted);
+    fillMissingUuidsLegacy(persisted);
   }
   if (version < 31) {
     persisted.activeHints = persisted.activeHints.filter(
@@ -176,8 +169,8 @@ export const migrate = (persisted: any, version: number) => {
   if (version < 34) {
     persisted.hideLockedActivities = false;
     persisted.forceBiometrics = false;
-    persisted.activities.forEach((tab: ActivityTab) => {
-      tab.activities.forEach((activity: ActivityType) => {
+    persisted.activities.forEach((tab: any) => {
+      tab.activities.forEach((activity: any) => {
         activity.locked = false;
       });
     });
@@ -191,9 +184,9 @@ export const migrate = (persisted: any, version: number) => {
     // `YYYY-MM-DD` strings. Going through `day` normalises any triple that drifted out
     // of range, the way the old `normalizeDateList` did.
     const toISODate = (date: [number, number, number]): ISODate => dayToISO(day(date[0], date[1], date[2]));
-    persisted.activities.forEach((tab: ActivityTab) => {
-      tab.activities.forEach((activity: ActivityType) => {
-        activity.dataPoints.forEach((dp: DataPoint) => {
+    persisted.activities.forEach((tab: any) => {
+      tab.activities.forEach((activity: any) => {
+        activity.dataPoints.forEach((dp: any) => {
           dp.date = toISODate(dp.date as unknown as [number, number, number]);
         });
       });
@@ -204,8 +197,8 @@ export const migrate = (persisted: any, version: number) => {
   }
   if (version < 37) {
     // The data list grew a persisted filter, replacing the tag filter it kept in screen state
-    persisted.activities.forEach((tab: ActivityTab) => {
-      tab.activities.forEach((activity: ActivityType) => {
+    persisted.activities.forEach((tab: any) => {
+      tab.activities.forEach((activity: any) => {
         activity.dataFilter = defaultDataFilter();
       });
     });
@@ -215,15 +208,20 @@ export const migrate = (persisted: any, version: number) => {
     // be neither placed nor binned — it used to hang the graphs that tried. The date is
     // the only record of when the value was taken, so there is nothing to repair it
     // from, and the point goes with it.
-    persisted.activities.forEach((tab: ActivityTab) => {
-      tab.activities.forEach((activity: ActivityType) => {
-        activity.dataPoints = activity.dataPoints.filter((dp: DataPoint) => fromISODate(dp.date) !== null);
+    persisted.activities.forEach((tab: any) => {
+      tab.activities.forEach((activity: any) => {
+        activity.dataPoints = activity.dataPoints.filter((dp: any) => fromISODate(dp.date) !== null);
       });
     });
   }
   if (version < 39) {
-    // Exporting stripped the uuids from the live data, so they may be missing
-    fillMissingUuids(persisted);
+    // Activity tabs get uuids, like activities and data points, so that exports can be merged
+    fillMissingUuidsLegacy(persisted);
+  }
+  if (version < 40) {
+    // Tabs and activities by uuid, positions as fractional keys, tags with uuids, and
+    // tombstones for deletions: the model that exports can be merged on.
+    persisted = normalizeLegacyState(persisted, newUuid);
   }
   return persisted;
 };

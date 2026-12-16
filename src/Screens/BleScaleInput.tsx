@@ -106,7 +106,7 @@ const BleScaleInputInner: React.FC<BleScaleInputInnerProps> = ({
   weightUnit,
   timeUnit,
 }) => {
-  const { activityPath } = route.params;
+  const { activityUuid } = route.params;
   const updateActivityDataPoint = useStore((state: any) => state.updateActivityDataPoint);
   const theme = useAppTheme(activity.color);
   const palette = useThemePalette();
@@ -206,7 +206,7 @@ const BleScaleInputInner: React.FC<BleScaleInputInnerProps> = ({
     if (newDataPoint) {
       // Inserted rather than appended: the array is kept sorted by date, and a point
       // planned for a future day would otherwise sort after today's new one
-      updateActivityDataPoint(activityPath, undefined, {
+      updateActivityDataPoint(activityUuid, undefined, {
         ...newDataPoint,
         ...(inputTags.length > 0 ? { tags: inputTags } : {}),
       });
@@ -511,7 +511,7 @@ const BleScaleInputInner: React.FC<BleScaleInputInnerProps> = ({
         }
       },
     });
-  }, [theme, activityPath, navigation, connecting, connectedDevice]);
+  }, [theme, activityUuid, navigation, connecting, connectedDevice]);
 
   const buttonsAndChart = (
     <>
@@ -635,7 +635,7 @@ const BleScaleInputInner: React.FC<BleScaleInputInnerProps> = ({
           return (
             <Animated.View>
               <DataPointCard
-                activityPath={activityPath}
+                activityUuid={activityUuid}
                 i={item.index}
                 repNumber={pastDataPoints.length - index}
                 navigation={navigation}
@@ -743,10 +743,8 @@ const getStyles = (theme: Theme) =>
 // the middle of a hook list (which breaks the Rules of Hooks / React Compiler).
 // These branches should never run in normal usage.
 const BleScaleInput: React.FC<BleScaleInputProps> = ({ route, navigation }) => {
-  const { activityPath } = route.params;
-  const activity: ActivityType = useStore(
-    (state: State) => state.activities[activityPath.tabId]?.activities[activityPath.activityId],
-  );
+  const { activityUuid } = route.params;
+  const activity: ActivityType = useStore((state: State) => state.activities[activityUuid]);
 
   if (activity.unit.type !== "multiple") {
     console.error("BleScaleInput: Activity unit type is not multiple");

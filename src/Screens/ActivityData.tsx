@@ -9,7 +9,6 @@ import {
   Tag,
   ISODate,
   dayFromISO,
-  ActivityPath,
   State,
   dayToISO,
   isDataFilterActive,
@@ -266,7 +265,7 @@ export const TextValue = (props: { children: string; theme: any }) => {
 };
 
 export const DataPointCard = ({
-  activityPath,
+  activityUuid,
   i,
   repNumber = undefined,
   navigation,
@@ -275,7 +274,7 @@ export const DataPointCard = ({
   toggleSelection,
   enableSwipeToDelete,
 }: {
-  activityPath: ActivityPath;
+  activityUuid: string;
   i: number;
   repNumber?: number;
   navigation: any;
@@ -286,7 +285,7 @@ export const DataPointCard = ({
 }) => {
   const { dataPoint, activityTags, unit, color } = useStore(
     useShallow((state: State) => {
-      const activity = state.activities[activityPath.tabId]?.activities[activityPath.activityId];
+      const activity = state.activities[activityUuid];
       return {
         dataPoint: activity.dataPoints[i],
         activityTags: activity.tags,
@@ -315,11 +314,11 @@ export const DataPointCard = ({
     if (selectModeActive) {
       toggleThisSelection();
     } else {
-      navigation.navigate("EditDataPoint", { activityPath, inputData: { type: "edit", dataPoints: [dataPoint] } });
+      navigation.navigate("EditDataPoint", { activityUuid, inputData: { type: "edit", dataPoints: [dataPoint] } });
     }
   };
 
-  const deleteDataPoint = () => deleteActivityDataPoint(activityPath, i);
+  const deleteDataPoint = () => deleteActivityDataPoint(activityUuid, i);
 
   const renderSingleValue = () => (
     <DataPointCardSingleContainer
@@ -427,9 +426,9 @@ const DataPointSectionHeader = ({
 };
 
 const ActivityData = ({ navigation, route }: ActivityDataProps) => {
-  const { activityPath, day }: { activityPath: ActivityPath; day: ISODate | undefined } = route.params;
+  const { activityUuid, day }: { activityUuid: string; day: ISODate | undefined } = route.params;
   const activity: ActivityType = useStore(
-    (state: State) => state.activities[activityPath.tabId]?.activities[activityPath.activityId],
+    (state: State) => state.activities[activityUuid],
   );
   const weekStart = useStore((state: State) => state.weekStart);
   const deleteActivityDataPoints = useStore((state: any) => state.deleteActivityDataPoints);
@@ -528,7 +527,7 @@ const ActivityData = ({ navigation, route }: ActivityDataProps) => {
                   style: "destructive",
                   onPress: () => {
                     deleteActivityDataPoints(
-                      activityPath,
+                      activityUuid,
                       filteredDataPoints.map(([_, i]) => i),
                     );
                   },
@@ -539,13 +538,13 @@ const ActivityData = ({ navigation, route }: ActivityDataProps) => {
             <DeleteIcon color={theme.onHeader} />
           </Button>
         )}
-        <Button onPress={() => navigation.navigate("EditFilter", { activityPath, day })}>
+        <Button onPress={() => navigation.navigate("EditFilter", { activityUuid, day })}>
           <MaterialCommunityIcons name={filterActive ? "filter" : "filter-outline"} size={24} color={theme.onHeader} />
         </Button>
         <Button
           onPress={() =>
             navigation.navigate("EditDataPoint", {
-              activityPath,
+              activityUuid,
               inputData: { type: "new", dataPoint: { date: day ?? dayToISO(today), tags: requiredTags } },
             })
           }
@@ -613,7 +612,7 @@ const ActivityData = ({ navigation, route }: ActivityDataProps) => {
           )}
           renderItem={({ item: item }) => (
             <DataPointCard
-              activityPath={activityPath}
+              activityUuid={activityUuid}
               i={item.index}
               navigation={navigation}
               selectModeActive={selectModeActive}

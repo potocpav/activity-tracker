@@ -10,16 +10,7 @@ import {
   TextInput,
 } from "react-native";
 import TextField from "../Components/TextField";
-import {
-  ActivityType,
-  ActivityPath,
-  dayToISO,
-  DataPoint,
-  dayFromISO,
-  SubUnit,
-  ISODate,
-  State,
-} from "../Model/StoreTypes";
+import { ActivityType, dayToISO, DataPoint, dayFromISO, SubUnit, ISODate, State } from "../Model/StoreTypes";
 import useStore from "../Model/Store";
 import { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
 import { CheckButton, CheckPlusButton, DeleteButton, ButtonRow, Button } from "../Components/Element";
@@ -56,10 +47,8 @@ const singleValueOrNull = (values: any[]): any | null => {
 };
 
 const EditDataPoint: FC<EditDataPointProps> = ({ navigation, route }) => {
-  const { activityPath, inputData }: { activityPath: ActivityPath; inputData: InputData } = route.params;
-  const activity: ActivityType = useStore(
-    (state: State) => state.activities[activityPath.tabId]?.activities[activityPath.activityId],
-  );
+  const { activityUuid, inputData }: { activityUuid: string; inputData: InputData } = route.params;
+  const activity: ActivityType = useStore((state: State) => state.activities[activityUuid]);
   const theme = useAppTheme(activity.color);
   const styles = getStyles(theme);
   const palette = useThemePalette();
@@ -211,7 +200,7 @@ const EditDataPoint: FC<EditDataPointProps> = ({ navigation, route }) => {
 
   const deleteDataPointWrapper = () => {
     deleteActivityDataPointsByUuid(
-      activityPath,
+      activityUuid,
       dataPoints.map((dp) => dp.uuid),
     );
     clearDraft(key);
@@ -284,7 +273,7 @@ const EditDataPoint: FC<EditDataPointProps> = ({ navigation, route }) => {
       ...note,
     };
     const newIndex = updateActivityDataPoint(
-      activityPath,
+      activityUuid,
       inputData.type === "new" ? undefined : dataPoints[0].uuid,
       newPoint,
     );
@@ -298,7 +287,7 @@ const EditDataPoint: FC<EditDataPointProps> = ({ navigation, route }) => {
     if (res !== undefined) {
       ToastAndroid.show("Data point saved", ToastAndroid.SHORT);
       navigation.replace("EditDataPoint", {
-        activityPath,
+        activityUuid,
         inputData: { type: "new", dataPoint: res.dataPoint },
       });
     }

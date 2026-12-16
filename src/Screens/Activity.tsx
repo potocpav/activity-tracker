@@ -2,7 +2,7 @@ import React from "react";
 import { Text, View, Alert } from "react-native";
 import Menu from "../Components/Menu";
 import useStore from "../Model/Store";
-import { DataPoint, ActivityType, Tag, State, ActivityPath, dayToISO } from "../Model/StoreTypes";
+import { DataPoint, ActivityType, Tag, State, dayToISO } from "../Model/StoreTypes";
 import * as D from "../Model/Date";
 import ActivitySummary from "./ActivitySummary";
 import { File, Paths, EncodingType } from "expo-file-system";
@@ -21,13 +21,11 @@ type ActivityProps = {
 };
 
 const Activity: React.FC<ActivityProps> = ({ navigation, route }) => {
-  const { activityPath } = route.params;
-  const activity: ActivityType = useStore(
-    (state: State) => state.activities[activityPath.tabId]?.activities[activityPath.activityId],
-  );
+  const { activityUuid } = route.params;
+  const activity: ActivityType = useStore((state: State) => state.activities[activityUuid]);
 
   return activity ? (
-    <ActivityInner activity={activity} activityPath={activityPath} navigation={navigation} />
+    <ActivityInner activity={activity} activityUuid={activityUuid} navigation={navigation} />
   ) : (
     <Text></Text>
   );
@@ -55,9 +53,9 @@ const renderCsv = (data: (string | number | null)[][]) => {
     .join("\r\n");
 };
 
-const ActivityInner: React.FC<{ activity: ActivityType; activityPath: ActivityPath; navigation: any }> = ({
+const ActivityInner: React.FC<{ activity: ActivityType; activityUuid: string; navigation: any }> = ({
   activity,
-  activityPath,
+  activityUuid,
   navigation,
 }) => {
   const theme = useAppTheme(activity.color);
@@ -80,7 +78,7 @@ const ActivityInner: React.FC<{ activity: ActivityType; activityPath: ActivityPa
           text: "Delete",
           style: "destructive",
           onPress: () => {
-            deleteActivity(activityPath);
+            deleteActivity(activityUuid);
             navigation.reset({
               index: 0,
               routes: [{ name: "Activities" }],
@@ -158,7 +156,7 @@ const ActivityInner: React.FC<{ activity: ActivityType; activityPath: ActivityPa
                   <Button
                     onPress={() => {
                       dismissHint("add_data_point");
-                      navigation.navigate("BleScaleInput", { activityPath });
+                      navigation.navigate("BleScaleInput", { activityUuid });
                     }}
                   >
                     <BleScaleIcon color={theme.onHeader} />
@@ -170,7 +168,7 @@ const ActivityInner: React.FC<{ activity: ActivityType; activityPath: ActivityPa
                     onPress={() => {
                       dismissHint("add_data_point");
                       navigation.navigate("EditDataPoint", {
-                        activityPath,
+                        activityUuid,
                         inputData: { type: "new", dataPoint: { date: today } },
                       });
                     }}
@@ -179,7 +177,7 @@ const ActivityInner: React.FC<{ activity: ActivityType; activityPath: ActivityPa
                 );
             }
           })()}
-          <Button onPress={() => navigation.navigate("ActivityData", { activityPath })}>
+          <Button onPress={() => navigation.navigate("ActivityData", { activityUuid })}>
             <MaterialCommunityIcons name="text" size={24} color={theme.onHeader} />
           </Button>
           <DotsIconButton onPress={() => setMenuVisible(!menuVisible)} color={theme.onHeader} />
@@ -200,7 +198,7 @@ const ActivityInner: React.FC<{ activity: ActivityType; activityPath: ActivityPa
           <Menu.Item
             onPress={() => {
               setMenuVisible(false);
-              navigation.navigate("EditActivity", { activityPath });
+              navigation.navigate("EditActivity", { activityUuid });
             }}
             leadingIcon="pencil"
             title="Edit"
@@ -216,7 +214,7 @@ const ActivityInner: React.FC<{ activity: ActivityType; activityPath: ActivityPa
           <Menu.Item
             onPress={() => {
               setMenuVisible(false);
-              duplicateActivity(activityPath);
+              duplicateActivity(activityUuid);
               navigation.reset({ index: 0, routes: [{ name: "Activities" }] });
             }}
             leadingIcon="content-copy"
@@ -233,7 +231,7 @@ const ActivityInner: React.FC<{ activity: ActivityType; activityPath: ActivityPa
         </Menu>
       </View>
       {activity.dataPoints.length === 0 && <Hint hint="add_data_point" />}
-      <ActivitySummary activityPath={activityPath} navigation={navigation} />
+      <ActivitySummary activityUuid={activityUuid} navigation={navigation} />
     </View>
   );
 };

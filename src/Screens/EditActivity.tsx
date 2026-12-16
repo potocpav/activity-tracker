@@ -3,13 +3,14 @@ import { View, Text, StyleSheet, ScrollView, Alert, KeyboardAvoidingView, Pressa
 import Menu from "../Components/Menu";
 import {
   ActivityType,
+  NewActivity,
+  TabTarget,
   SetTag,
   Tag,
   SubUnit,
   Unit,
   WeightUnit,
   State,
-  ActivityPath,
   defaultDataFilter,
 } from "../Model/StoreTypes";
 import TextField from "../Components/TextField";
@@ -49,9 +50,11 @@ const isSupersetOf = (set1: Set<string>, set2: Set<string>) => {
 };
 
 const EditActivity: FC<EditActivityProps> = ({ navigation, route }) => {
-  const activityPath: ActivityPath = route.params.activityPath;
+  // An existing activity is edited by uuid; a new one is created in the target tab
+  const activityUuid: string | undefined = route.params.activityUuid;
+  const target: TabTarget | undefined = route.params.target;
   const activity: ActivityType | null =
-    useStore((state: State) => state.activities[activityPath.tabId]?.activities[activityPath.activityId]) ?? null;
+    useStore((state: State) => (activityUuid === undefined ? undefined : state.activities[activityUuid])) ?? null;
   const palette = useThemePalette();
   const updateActivity = useStore((state: any) => state.updateActivity);
   const createActivity = useStore((state: any) => state.createActivity);
@@ -270,9 +273,9 @@ const EditActivity: FC<EditActivityProps> = ({ navigation, route }) => {
       return;
     }
 
-    let newActivityPath: ActivityPath = activityPath;
+    let savedUuid: string;
     if (activity === null) {
-      const updatedActivity: ActivityType = {
+      const updatedActivity: NewActivity = {
         uuid: Crypto.randomUUID(),
         name: activityNameInput,
         description: activityDescriptionInput,
@@ -287,7 +290,8 @@ const EditActivity: FC<EditActivityProps> = ({ navigation, route }) => {
         special: specialType === "ble_scale" ? { type: "ble_scale", minWeight: bleMinWeightNumber } : null,
         locked: lockedInput,
       };
-      newActivityPath = createActivity(activityPath.tabId, updatedActivity);
+      createActivity(target ?? { type: "newTab", position: "last" }, updatedActivity);
+      savedUuid = updatedActivity.uuid;
     } else {
       const updatedActivity: ActivityType = {
         ...activity,
@@ -299,10 +303,11 @@ const EditActivity: FC<EditActivityProps> = ({ navigation, route }) => {
         // don't update unit, it will be updated in the setUnit call
         // don't update tags, they will be updated in the setTags call
       };
-      updateActivity(activityPath, updatedActivity);
+      updateActivity(activity.uuid, updatedActivity);
+      savedUuid = activity.uuid;
     }
 
-    setTags(newActivityPath, tagState);
+    setTags(savedUuid, tagState);
     let unitMap;
     switch (newUnit.type) {
       case "none":
@@ -315,10 +320,10 @@ const EditActivity: FC<EditActivityProps> = ({ navigation, route }) => {
         unitMap = oldUnitMap.map((u) => ({ oldName: u.oldName, newName: multiUnitInput[u.newIndex].name }));
         break;
     }
-    setUnit(newActivityPath, newUnit, unitMap);
+    setUnit(savedUuid, newUnit, unitMap);
     navigation.reset({
       index: 0,
-      routes: [{ name: "Activities" }, { name: "Activity", params: { activityPath: newActivityPath } }],
+      routes: [{ name: "Activities" }, { name: "Activity", params: { activityUuid: savedUuid } }],
     });
   };
 
@@ -426,7 +431,7 @@ const EditActivity: FC<EditActivityProps> = ({ navigation, route }) => {
       ),
     });
   }, [
-    activityPath,
+    activityUuid,
     navigation,
     theme,
     activity,

@@ -1,7 +1,7 @@
 import { Fragment } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import useStore from "../Model/Store";
-import { ActivityPath, ActivityType, CalendarProps, GraphProps, Stat, State } from "../Model/StoreTypes";
+import { ActivityType, CalendarProps, GraphProps, Stat, State } from "../Model/StoreTypes";
 import { RenderTags } from "../Components/Tags";
 import ActivityGraph from "../Components/Activity/ActivityGraph";
 import ActivityCalendar from "../Components/Activity/ActivityCalendar";
@@ -12,10 +12,8 @@ import Hint from "../Components/Hint";
 import { Divider } from "../Components/Element";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-const ActivitySummary = ({ navigation, activityPath }: { navigation: any; activityPath: ActivityPath }) => {
-  const activity: ActivityType = useStore(
-    (state: State) => state.activities[activityPath.tabId]?.activities[activityPath.activityId],
-  );
+const ActivitySummary = ({ navigation, activityUuid }: { navigation: any; activityUuid: string }) => {
+  const activity: ActivityType = useStore((state: State) => state.activities[activityUuid]);
   const dismissHint = useStore((state: any) => state.dismissHint);
   const theme = useAppTheme(activity.color);
   const palette = useThemePalette();
@@ -56,7 +54,7 @@ const ActivitySummary = ({ navigation, activityPath }: { navigation: any; activi
                     activity={activity}
                     onPress={() => {
                       dismissHint("overview_edit_hint");
-                      navigation.navigate("EditStat", { activityPath, statId: index });
+                      navigation.navigate("EditStat", { activityUuid, statId: index });
                     }}
                     sharedTransitionTag={index == 0 ? "tag" : undefined}
                   />
@@ -70,14 +68,14 @@ const ActivitySummary = ({ navigation, activityPath }: { navigation: any; activi
           <Fragment>
             {activity.calendars.map((_: CalendarProps, index: number) => (
               <Fragment key={`calendar-${index}`}>
-                <ActivityCalendar navigation={navigation} activityPath={activityPath} calendarIndex={index} />
+                <ActivityCalendar navigation={navigation} activityUuid={activityUuid} calendarIndex={index} />
                 <Divider />
               </Fragment>
             ))}
 
             {activity.graphs.map((_: GraphProps, index: number) => (
               <Fragment key={`graph-${index}`}>
-                <ActivityGraph activityPath={activityPath} graphIndex={index} />
+                <ActivityGraph activityUuid={activityUuid} graphIndex={index} />
                 <Divider />
               </Fragment>
             ))}

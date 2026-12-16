@@ -79,10 +79,10 @@ const Section = ({
 };
 
 const EditFilter = ({ navigation, route }: { navigation: any; route: any }) => {
-  const { activityPath, day }: { activityPath: { tabId: number; activityId: number }; day: ISODate | undefined } =
+  const { activityUuid, day }: { activityUuid: string; day: ISODate | undefined } =
     route.params;
   const activity: ActivityType = useStore(
-    (state: State) => state.activities[activityPath.tabId]?.activities[activityPath.activityId],
+    (state: State) => state.activities[activityUuid],
   );
   const weekStart = useStore((state: State) => state.weekStart);
   const setActivityDataFilter = useStore((state: any) => state.setActivityDataFilter);
@@ -155,7 +155,7 @@ const EditFilter = ({ navigation, route }: { navigation: any; route: any }) => {
   const nListed = filterDataPoints(activity.dataPoints, inputFilter, today, weekStart, day).length;
 
   const handleApply = () => {
-    setActivityDataFilter(activityPath, inputFilter);
+    setActivityDataFilter(activityUuid, inputFilter);
     navigation.goBack();
   };
 
@@ -185,7 +185,7 @@ const EditFilter = ({ navigation, route }: { navigation: any; route: any }) => {
         </ButtonRow>
       ),
     });
-  }, [navigation, theme, activityPath, inputFilter]);
+  }, [navigation, theme, activityUuid, inputFilter]);
 
   // Sorting by value needs a value to sort on, so a valueless activity only sorts by date
   const sortOptions = [

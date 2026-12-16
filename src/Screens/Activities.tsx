@@ -1,7 +1,8 @@
-import React, { useState, useRef, useLayoutEffect } from "react";
+import React, { useState, useRef, useLayoutEffect, useMemo, useEffect } from "react";
 import { StyleSheet, Text, View, useWindowDimensions, FlatList, ToastAndroid } from "react-native";
 import useStore from "../Model/Store";
-import { ActivityType, DataPoint, dayToISO, Stat, ActivityTab, ActivityPath } from "../Model/StoreTypes";
+import { ActivityType, dayToISO, Stat, ActivityTab, TabTarget } from "../Model/StoreTypes";
+import { byOrder } from "../Model/Order";
 import { dayCmp, findZeroSlice, renderStatValue } from "../Model/Activity";
 import { useAppTheme, useThemePalette, useWideDisplay } from "../Model/Theme";
 import { useToday } from "../Model/useToday";
@@ -62,10 +63,8 @@ const DraggableCard = ({
   moveActivity,
   index,
   itemKey,
-  activityId,
   itemHeight,
   numberOfItems,
-  tabId,
   navigation,
   selectedActivities,
   setSelectedActivities,
@@ -77,14 +76,11 @@ const DraggableCard = ({
   index: number;
   // uuid of the activity
   itemKey: string;
-  // index of the activity within its tab
-  activityId: number;
   itemHeight: number;
   numberOfItems: number;
-  tabId: number;
   navigation: any;
-  selectedActivities: number[];
-  setSelectedActivities: (activities: (activities: number[]) => number[]) => void;
+  selectedActivities: string[];
+  setSelectedActivities: (activities: (activities: string[]) => string[]) => void;
 }) => {
   const TOLERANCE = 100;
   const position = useSharedValue(0);
@@ -159,8 +155,7 @@ const DraggableCard = ({
     <GestureDetector gesture={panGesture}>
       <Animated.View style={[animatedStyle, { height: itemHeight }]}>
         <ActivityCard
-          tabId={tabId}
-          activityId={activityId}
+          activityUuid={itemKey}
           navigation={navigation}
           selectedActivities={selectedActivities}
           setSelectedActivities={setSelectedActivities}
@@ -172,25 +167,20 @@ const DraggableCard = ({
 };
 
 const ActivityCard = ({
-  tabId,
-  activityId,
+  activityUuid,
   navigation,
   selectedActivities,
   setSelectedActivities,
   dragGesture,
 }: {
-  tabId: number;
-  activityId: number;
+  activityUuid: string;
   navigation: any;
-  selectedActivities: number[];
-  setSelectedActivities: (activities: (activities: number[]) => number[]) => void;
+  selectedActivities: string[];
+  setSelectedActivities: (activities: (activities: string[]) => string[]) => void;
   // The card's drag-to-reorder gesture: the presses must not block it
   dragGesture: PanGesture;
 }) => {
-  const index = activityId;
-  const activityPath: ActivityPath = { tabId, activityId };
-  const activity = useStore((state: any) => state.activities[tabId]?.activities[activityId]) as
-    ActivityType | undefined;
+  const activity = useStore((state: any) => state.activities[activityUuid]) as ActivityType | undefined;
   const deleteActivityDataPoint = useStore((state: any) => state.deleteActivityDataPoint);
   const updateActivityDataPoint = useStore((state: any) => state.updateActivityDataPoint);
   const weekStart = useStore((state: any) => state.weekStart);
@@ -219,14 +209,14 @@ const ActivityCard = ({
   const lastTodayPoint = activity.dataPoints[end - 1];
   const todayNPoints = end - start;
 
-  const isSelected = selectedActivities.includes(activityPath.activityId);
+  const isSelected = selectedActivities.includes(activityUuid);
 
   const toggleSelected = () => {
     setSelectedActivities((selected) => {
-      if (selected.includes(index)) {
-        return selected.filter((ix) => ix !== index);
+      if (selected.includes(activityUuid)) {
+        return selected.filter((uuid) => uuid !== activityUuid);
       } else {
-        return [...selected, index];
+        return [...selected, activityUuid];
       }
     });
   };
@@ -246,7 +236,7 @@ const ActivityCard = ({
             if (activity.locked && !authenticated) {
               authenticate();
             }
-            navigation.navigate("Activity", { activityPath });
+            navigation.navigate("Activity", { activityUuid });
           } else {
             toggleSelected();
           }
@@ -286,23 +276,23 @@ const ActivityCard = ({
             if (activity.unit.type === "none") {
               if (todayNPoints > 0) {
                 navigation.navigate("EditDataPoint", {
-                  activityPath,
+                  activityUuid,
                   inputData: { type: "edit", dataPoints: [lastTodayPoint] },
                 });
               } else {
                 navigation.navigate("EditDataPoint", {
-                  activityPath,
+                  activityUuid,
                   inputData: { type: "new", dataPoint: { date: dayToISO(today) } },
                 });
               }
             } else {
               switch (activity.special?.type ?? null) {
                 case "ble_scale":
-                  navigation.navigate("BleScaleInput", { activityPath });
+                  navigation.navigate("BleScaleInput", { activityUuid });
                   break;
                 case null:
                   navigation.navigate("EditDataPoint", {
-                    activityPath,
+                    activityUuid,
                     inputData: { type: "new", dataPoint: { date: dayToISO(today) } },
                   });
                   break;
@@ -319,9 +309,9 @@ const ActivityCard = ({
           }
           if ((authenticated || !activity.locked) && activity.unit.type === "none") {
             if (todayNPoints > 0) {
-              deleteActivityDataPoint(activityPath, end - 1);
+              deleteActivityDataPoint(activityUuid, end - 1);
             } else {
-              updateActivityDataPoint(activityPath, undefined, { date: dayToISO(today), uuid: Crypto.randomUUID() });
+              updateActivityDataPoint(activityUuid, undefined, { date: dayToISO(today), uuid: Crypto.randomUUID() });
             }
           }
         }}
@@ -359,10 +349,11 @@ const ActivityCard = ({
 
 const Activities: React.FC<ActivitiesProps> = ({ navigation }) => {
   const theme = useAppTheme();
-  const activities = useStore((state: any) => state.activities);
+  const tabs: ActivityTab[] = useStore((state: any) => state.tabs);
+  const activities: Record<string, ActivityType> = useStore((state: any) => state.activities);
   const dismissHint = useStore((state: any) => state.dismissHint);
   const moveActivity = useStore((state: any) => state.moveActivity);
-  const setActivityTabName = useStore((state: any) => state.setActivityTabName);
+  const setTabName = useStore((state: any) => state.setTabName);
   const hideLockedActivities = useStore((state: any) => state.hideLockedActivities);
   const authenticated = useAuthenticated();
   const isAnyActivityLocked = useStore((state: any) => state.isAnyActivityLocked);
@@ -371,18 +362,51 @@ const Activities: React.FC<ActivitiesProps> = ({ navigation }) => {
   const dimensions = useWindowDimensions();
   const styles = getStyles(theme, wideDisplay, dimensions);
 
-  // First page and last page are empty, with no data backing them up in the model.
-  // First page corresponds to zeroth index in the activities array.
-  const currentTabId = useStore((state: any) => state.currentTabId);
-  const setCurrentTabId = useStore((state: any) => state.setCurrentTabId);
-  const moveActivitiesToTab = useStore((state: any) => state.moveActivitiesToTab);
-  const [activityTabDialogVisible, setActivityTabDialogVisible] = useState(false);
-  const [activityTabDialogNameInput, setActivityTabDialogNameInput] = useState(
-    activities[currentTabId]?.tabName ?? "Activities",
-  );
+  // Each tab's activities, in order
+  const activitiesByTab = useMemo(() => {
+    const byTab = new Map<string, ActivityType[]>(tabs.map((tab) => [tab.uuid, []]));
+    for (const activity of Object.values(activities)) {
+      byTab.get(activity.tabUuid)?.push(activity);
+    }
+    for (const [tabUuid, list] of byTab) {
+      byTab.set(tabUuid, byOrder(list));
+    }
+    return byTab;
+  }, [tabs, activities]);
 
-  const [selectedActivities, setSelectedActivities] = useState<number[]>([]);
+  // The pager's first and last pages are empty, with no tab behind them: adding an
+  // activity there creates a new first or last tab. Page `i + 1` shows `tabs[i]`.
+  const currentTabUuid: string | null = useStore((state: any) => state.currentTabUuid);
+  const setCurrentTabUuid = useStore((state: any) => state.setCurrentTabUuid);
+  const moveActivitiesToTab = useStore((state: any) => state.moveActivitiesToTab);
+  const pageOfTab = (tabUuid: string | null) => {
+    const index = tabs.findIndex((tab) => tab.uuid === tabUuid);
+    return index === -1 ? null : index + 1;
+  };
+  const [page, setPage] = useState<number>(() => pageOfTab(currentTabUuid) ?? 1);
+  const currentTab: ActivityTab | undefined = tabs[page - 1];
+  const currentTabActivities = (currentTab && activitiesByTab.get(currentTab.uuid)) ?? [];
+  // Where a new activity goes from the current page
+  const targetOfPage = (page: number): TabTarget =>
+    tabs[page - 1] !== undefined
+      ? { type: "tab", tabUuid: tabs[page - 1].uuid }
+      : { type: "newTab", position: page <= 0 ? "first" : "last" };
+
+  const [activityTabDialogVisible, setActivityTabDialogVisible] = useState(false);
+  const [activityTabDialogNameInput, setActivityTabDialogNameInput] = useState(currentTab?.name ?? "Activities");
+
+  const [selectedActivities, setSelectedActivities] = useState<string[]>([]);
   const pagerViewRef = useRef<PagerView>(null);
+
+  // Keep showing the current tab when tabs are added or removed before it, and follow
+  // the store when it switches tabs (as creating an activity in a new tab does).
+  useEffect(() => {
+    const target = pageOfTab(currentTabUuid);
+    if (target !== null && target !== page) {
+      pagerViewRef.current?.setPageWithoutAnimation(target);
+      setPage(target);
+    }
+  }, [tabs, currentTabUuid]);
 
   const toggleAuthentication = async () => {
     if (authenticated) {
@@ -400,6 +424,9 @@ const Activities: React.FC<ActivitiesProps> = ({ navigation }) => {
   const itemHeight = 40 * dimensions.fontScale;
 
   React.useEffect(() => {
+    // Moving everything out of the first or last tab into a new tab beside it would only
+    // shuffle the tabs, so those arrows are left out
+    const someUnselected = selectedActivities.length < currentTabActivities.length;
     navigation.setOptions({
       title: "Activities",
       headerTitle:
@@ -410,21 +437,20 @@ const Activities: React.FC<ActivitiesProps> = ({ navigation }) => {
                   <Button onPress={() => setSelectedActivities([])}>
                     <MaterialCommunityIcons name="close" size={24} color={theme.onSurface} />
                   </Button>
-                  {(currentTabId > 0 || selectedActivities.length < activities[currentTabId].activities.length) && (
+                  {(page > 1 || someUnselected) && (
                     <Button
                       onPress={() => {
-                        moveActivitiesToTab(currentTabId, selectedActivities, currentTabId - 1);
+                        moveActivitiesToTab(selectedActivities, targetOfPage(page - 1));
                         setSelectedActivities([]);
                       }}
                     >
                       <MaterialCommunityIcons name="arrow-left" size={24} color={theme.onSurface} />
                     </Button>
                   )}
-                  {(currentTabId < activities.length - 1 ||
-                    selectedActivities.length < activities[currentTabId].activities.length) && (
+                  {(page < tabs.length || someUnselected) && (
                     <Button
                       onPress={() => {
-                        moveActivitiesToTab(currentTabId, selectedActivities, currentTabId + 1);
+                        moveActivitiesToTab(selectedActivities, targetOfPage(page + 1));
                         setSelectedActivities([]);
                       }}
                     >
@@ -438,14 +464,12 @@ const Activities: React.FC<ActivitiesProps> = ({ navigation }) => {
               <Animated.View entering={FadeIn} exiting={FadeOut} style={{ flexDirection: "row", alignItems: "center" }}>
                 <Button
                   onPress={() => {
-                    if (activities[currentTabId] !== undefined) {
+                    if (currentTab !== undefined) {
                       setActivityTabDialogVisible(true);
                     }
                   }}
                 >
-                  <Text style={{ color: theme.onSurface, fontSize: 20 }}>
-                    {activities[currentTabId]?.tabName ?? "Activities"}
-                  </Text>
+                  <Text style={{ color: theme.onSurface, fontSize: 20 }}>{currentTab?.name ?? "Activities"}</Text>
                 </Button>
               </Animated.View>
             ),
@@ -462,12 +486,7 @@ const Activities: React.FC<ActivitiesProps> = ({ navigation }) => {
                   <PlusIconButton
                     onPress={() => {
                       dismissHint("hello");
-                      navigation.navigate("EditActivity", {
-                        activityPath: {
-                          tabId: currentTabId,
-                          activityId: activities[currentTabId]?.activities?.length ?? 0,
-                        },
-                      });
+                      navigation.navigate("EditActivity", { target: targetOfPage(page) });
                     }}
                     color={theme.onSurface}
                   />
@@ -484,10 +503,10 @@ const Activities: React.FC<ActivitiesProps> = ({ navigation }) => {
             )
           : undefined,
     });
-  }, [navigation, currentTabId, theme, activities, selectedActivities, authenticated, isAnyActivityLocked]);
+  }, [navigation, page, theme, tabs, activitiesByTab, selectedActivities, authenticated, isAnyActivityLocked]);
 
-  const moveActivityAction = (tabId: number, from: number, to: number) => {
-    moveActivity(tabId, from, to);
+  const moveActivityAction = (fromUuid: string, toUuid: string) => {
+    moveActivity(fromUuid, toUuid);
     setSelectedActivities([]);
   };
 
@@ -505,28 +524,27 @@ const Activities: React.FC<ActivitiesProps> = ({ navigation }) => {
       <SystemBars style={theme.variant == "light" ? "dark" : "light"} />
       <Hint hint="hello" />
       <View style={{ position: "absolute", top: 100, left: 0, right: 0 }}>
-        {activities.length >= 6 && <Hint hint="reorder_activities" />}
+        {currentTabActivities.length >= 6 && <Hint hint="reorder_activities" />}
       </View>
       <PagerView
         ref={pagerViewRef}
         style={{ flex: 1 }}
-        initialPage={currentTabId + 1}
+        initialPage={page}
         onPageSelected={(event) => {
-          const selectedId = event.nativeEvent.position - 1;
-          setCurrentTabId(selectedId);
-          setActivityTabDialogNameInput(activities[selectedId]?.tabName ?? "Activities");
+          const position = event.nativeEvent.position;
+          setPage(position);
+          setCurrentTabUuid(tabs[position - 1]?.uuid ?? null);
+          setActivityTabDialogNameInput(tabs[position - 1]?.name ?? "Activities");
           setSelectedActivities([]);
         }}
       >
-        <View key="-1" collapsable={false}>
+        <View key="new-first" collapsable={false}>
           <EmptyPagePlaceholder title="No activities" subtext="Tap the + button to create an activity" />
         </View>
-        {activities.map((activityTab: ActivityTab, tabId: number) => {
-          const visibleActivities = activityTab.activities
-            .map((activity: ActivityType, activityId: number) => ({ activity, activityId }))
-            .filter(({ activity }) => !isHidden(activity));
+        {tabs.map((tab: ActivityTab) => {
+          const visibleActivities = (activitiesByTab.get(tab.uuid) ?? []).filter((activity) => !isHidden(activity));
           return (
-            <View key={tabId} collapsable={false}>
+            <View key={tab.uuid} collapsable={false}>
               {visibleActivities.length === 0 ? (
                 <EmptyPagePlaceholder title="No activities" subtext="Tap the + button to create an activity" />
               ) : (
@@ -539,20 +557,18 @@ const Activities: React.FC<ActivitiesProps> = ({ navigation }) => {
                     <DraggableCard
                       draggedCardIx={draggedCardIx}
                       index={index}
-                      itemKey={item.activity.uuid}
-                      activityId={item.activityId}
+                      itemKey={item.uuid}
                       moveActivity={(from: number, to: number) =>
-                        moveActivityAction(tabId, visibleActivities[from].activityId, visibleActivities[to].activityId)
+                        moveActivityAction(visibleActivities[from].uuid, visibleActivities[to].uuid)
                       }
                       itemHeight={itemHeight}
                       numberOfItems={visibleActivities.length}
-                      tabId={tabId}
                       navigation={navigation}
                       selectedActivities={selectedActivities}
                       setSelectedActivities={setSelectedActivities}
                     />
                   )}
-                  keyExtractor={(item) => item.activity.uuid}
+                  keyExtractor={(item) => item.uuid}
                   contentContainerStyle={styles.listContainer}
                   ListFooterComponent={() => <Inset type="bottom" />}
                 />
@@ -560,7 +576,7 @@ const Activities: React.FC<ActivitiesProps> = ({ navigation }) => {
             </View>
           );
         })}
-        <View key={activities.length} collapsable={false}>
+        <View key="new-last" collapsable={false}>
           <EmptyPagePlaceholder title="No activities" subtext="Tap the + button to create an activity" />
         </View>
       </PagerView>
@@ -579,7 +595,9 @@ const Activities: React.FC<ActivitiesProps> = ({ navigation }) => {
             <CloseButton onPress={() => setActivityTabDialogVisible(false)} color={theme.onSurface} />
             <CheckButton
               onPress={() => {
-                setActivityTabName(currentTabId, activityTabDialogNameInput);
+                if (currentTab !== undefined) {
+                  setTabName(currentTab.uuid, activityTabDialogNameInput);
+                }
                 setActivityTabDialogVisible(false);
               }}
               color={theme.onSurface}

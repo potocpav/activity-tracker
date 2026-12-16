@@ -8,7 +8,6 @@ import {
   TagFilter,
   SubUnit,
   statValueUnit,
-  ActivityPath,
   State,
 } from "../Model/StoreTypes";
 import {
@@ -28,7 +27,7 @@ import * as Crypto from "expo-crypto";
 
 type CalendarComponentProps = {
   navigation: any;
-  activityPath: ActivityPath;
+  activityUuid: string;
   calendarIndex: number;
 };
 
@@ -52,7 +51,7 @@ type WeekColumnProps = {
   now: D.Day;
   dayValues: CalendarDayValue[];
   navigation: any;
-  activityPath: ActivityPath;
+  activityUuid: string;
   theme: ReturnType<typeof useAppTheme>;
   styles: ReturnType<typeof getStyles>;
   dayBackground: string;
@@ -66,7 +65,7 @@ const WeekColumnImpl: React.FC<WeekColumnProps> = ({
   now,
   dayValues,
   navigation,
-  activityPath,
+  activityUuid,
   theme,
   styles,
   dayBackground,
@@ -75,9 +74,7 @@ const WeekColumnImpl: React.FC<WeekColumnProps> = ({
   tagFilters,
 }) => {
   const weekStart = useStore((state: any) => state.weekStart);
-  const unitType = useStore(
-    (state: State) => state.activities[activityPath.tabId]?.activities[activityPath.activityId]?.unit.type,
-  );
+  const unitType = useStore((state: State) => state.activities[activityUuid]?.unit.type);
   const updateActivityDataPoint = useStore((state: any) => state.updateActivityDataPoint);
   const deleteActivityDataPointByDate = useStore((state: any) => state.deleteActivityDataPointByDate);
   const dismissHint = useStore((state: any) => state.dismissHint);
@@ -108,9 +105,9 @@ const WeekColumnImpl: React.FC<WeekColumnProps> = ({
               if (unitType === "none") {
                 dismissHint("quick_check_daily_activity");
                 if (hasFilteredData) {
-                  deleteActivityDataPointByDate(activityPath, dayToISO(day), tagFilters);
+                  deleteActivityDataPointByDate(activityUuid, dayToISO(day), tagFilters);
                 } else {
-                  updateActivityDataPoint(activityPath, undefined, {
+                  updateActivityDataPoint(activityUuid, undefined, {
                     date: dayToISO(day),
                     tags: positiveTags,
                     uuid: Crypto.randomUUID(),
@@ -120,10 +117,10 @@ const WeekColumnImpl: React.FC<WeekColumnProps> = ({
             }}
             onPress={() => {
               if (hasData) {
-                navigation.navigate("ActivityData", { activityPath, day: dayToISO(day) });
+                navigation.navigate("ActivityData", { activityUuid, day: dayToISO(day) });
               } else {
                 navigation.navigate("EditDataPoint", {
-                  activityPath,
+                  activityUuid,
                   inputData: { type: "new", dataPoint: { date: dayToISO(day), tags: positiveTags } },
                 });
               }
@@ -234,7 +231,7 @@ const WeekColumn = React.memo(
     prev.weekIdx === next.weekIdx &&
     prev.now === next.now &&
     prev.navigation === next.navigation &&
-    prev.activityPath === next.activityPath &&
+    prev.activityUuid === next.activityUuid &&
     prev.theme === next.theme &&
     prev.styles === next.styles &&
     prev.dayBackground === next.dayBackground &&
@@ -244,10 +241,8 @@ const WeekColumn = React.memo(
     dayValuesEqual(prev.dayValues, next.dayValues),
 );
 
-const Calendar: React.FC<CalendarComponentProps> = ({ navigation, activityPath, calendarIndex }) => {
-  const activity: ActivityType = useStore(
-    (state: State) => state.activities[activityPath.tabId]?.activities[activityPath.activityId],
-  );
+const Calendar: React.FC<CalendarComponentProps> = ({ navigation, activityUuid, calendarIndex }) => {
+  const activity: ActivityType = useStore((state: State) => state.activities[activityUuid]);
   const calendar = activity.calendars[calendarIndex];
   const theme = useAppTheme(activity.color);
   const dayBackground = theme.primary;
@@ -347,7 +342,7 @@ const Calendar: React.FC<CalendarComponentProps> = ({ navigation, activityPath, 
           now={now}
           dayValues={computeWeekDayValues(weekIdx)}
           navigation={navigation}
-          activityPath={activityPath}
+          activityUuid={activityUuid}
           theme={theme}
           styles={styles}
           dayBackground={dayBackground}

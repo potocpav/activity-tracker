@@ -1,5 +1,4 @@
 import { Device, Subscription } from "react-native-ble-plx";
-import * as Crypto from "expo-crypto";
 import * as D from "./Date";
 
 export type Unit =
@@ -76,6 +75,9 @@ export type TimeUnit = "seconds" | "hours";
 export type ClimbingGrade = "uiaa" | "french" | "yds" | "font" | "v-scale";
 
 export type Tag = {
+  // Identifies the tag across exports, so a rename can be told apart from a new tag. Data
+  // points still refer to tags by name, so names are unique within an activity.
+  uuid: string;
   name: TagName;
   color: number;
 };
@@ -255,7 +257,14 @@ export type ActivityType = {
   special: SpecialActivity | null;
   // Locked activities are only reachable after the user authenticates. See `useAuthenticated`.
   locked: boolean;
+  // The tab the activity is listed in
+  tabUuid: string;
+  // Position within the tab: a fractional key, see `Model/Order`
+  order: OrderKey;
 };
+
+/** An activity before it is placed in a tab */
+export type NewActivity = Omit<ActivityType, "tabUuid" | "order">;
 
 export type SpecialActivity = { type: "ble_scale"; minWeight: number };
 
@@ -288,14 +297,28 @@ export const hintDependencyChains: HintType[][] = [
 
 export const allHints: HintType[] = [...new Set(hintDependencyChains.flat(Infinity))] as HintType[];
 
+/** A fractional key: positions sort by plain string comparison (`<`), see `Model/Order`. */
+export type OrderKey = string;
+
 export type ActivityTab = {
-  tabName: string;
-  activities: ActivityType[];
+  // Identifies the tab across exports, so that exports can be merged
+  uuid: string;
+  name: string;
+  // Position among the tabs: a fractional key, see `Model/Order`
+  order: OrderKey;
 };
 
-export type ActivityPath = {
-  tabId: number;
-  activityId: number;
+/** Where a new or moved activity goes: an existing tab, or a new tab before / after all others. */
+export type TabTarget = { type: "tab"; tabUuid: string } | { type: "newTab"; position: "first" | "last" };
+
+/**
+ * Records that a tab, activity, data point or tag was deleted, so that merging an older
+ * export does not bring it back. Holds no data, only what was deleted and when.
+ */
+export type Tombstone = {
+  uuid: string;
+  // ISO 8601 timestamp
+  deletedAt: string;
 };
 
 export type BleScaleWorkoutState = { state: "playing"; t0: number; t0Rest: number; date: ISODate };
@@ -308,8 +331,16 @@ export type State = {
   subscription: Subscription | null;
   bleScaleWorkoutState: BleScaleWorkoutState | null;
 
-  currentTabId: number;
-  activities: ActivityTab[];
+  // Sorted by `order`
+  tabs: ActivityTab[];
+  // By uuid. A tab's activities are those with its `tabUuid`, sorted by `order`.
+  activities: Record<string, ActivityType>;
+  // The tab shown on the Activities screen; null when on one of the empty pages beside the tabs
+  currentTabUuid: string | null;
+  deletedTabs: Tombstone[];
+  deletedActivities: Tombstone[];
+  deletedDataPoints: Tombstone[];
+  deletedTags: Tombstone[];
   theme: "system" | "light" | "dark";
   blackBackground: boolean;
   weekStart: WeekStart;
@@ -353,29 +384,3 @@ export const dayFromISO = (date: ISODate): D.Day => D.fromISODate(date) ?? D.far
 
 /** Writes a day for storage. */
 export const dayToISO = (day: D.Day): ISODate => D.toISODate(day)!;
-
-/** A usable uuid: a non-empty string. Data from older versions may lack them. */
-export const isUuid = (uuid: unknown): uuid is string => typeof uuid === "string" && uuid !== "";
-
-export const generateUuids = (state: State) => {
-  state.activities.forEach((tab: ActivityTab, tabId: number) => {
-    tab.activities.forEach((activity: ActivityType, activityId: number) => {
-      state.activities[tabId].activities[activityId].uuid = Crypto.randomUUID();
-      activity.dataPoints.forEach((dp: DataPoint, dpId: number) => {
-        state.activities[tabId].activities[activityId].dataPoints[dpId].uuid = Crypto.randomUUID();
-      });
-    });
-  });
-};
-
-export const stripUuids = (state: any): any => {
-  state.activities.forEach((tab: ActivityTab, tabId: number) => {
-    tab.activities.forEach((activity: any, activityId: number) => {
-      delete state.activities[tabId].activities[activityId].uuid;
-      activity.dataPoints.forEach((dp: any, dpId: number) => {
-        delete state.activities[tabId].activities[activityId].dataPoints[dpId].uuid;
-      });
-    });
-  });
-  return state;
-};

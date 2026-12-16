@@ -24,10 +24,8 @@ import { ButtonRow, CheckButton, CopyButton, DeleteButton } from "../Components/
 import { withActivityLock } from "../Components/LockedActivity";
 
 const EditStat = ({ navigation, route }: { navigation: any; route: any }) => {
-  const { activityPath, statId } = route.params;
-  const activity: ActivityType = useStore(
-    (state: State) => state.activities[activityPath.tabId]?.activities[activityPath.activityId],
-  );
+  const { activityUuid, statId } = route.params;
+  const activity: ActivityType = useStore((state: State) => state.activities[activityUuid]);
   const stat = activity.stats[statId];
   const theme = useAppTheme(activity.color);
   const cloneActivityStat = useStore((state: any) => state.cloneActivityStat);
@@ -81,14 +79,14 @@ const EditStat = ({ navigation, route }: { navigation: any; route: any }) => {
 
   const handleApply = () => {
     if (dialogStat !== null) {
-      setActivityStat(activityPath, statId, dialogStat);
+      setActivityStat(activityUuid, statId, dialogStat);
     }
     navigation.goBack();
   };
 
   const handleDuplicate = () => {
     if (statId !== null) {
-      cloneActivityStat(activityPath, statId);
+      cloneActivityStat(activityUuid, statId);
       ToastAndroid.show("Stat cloned", ToastAndroid.SHORT);
     }
     navigation.goBack();
@@ -96,7 +94,7 @@ const EditStat = ({ navigation, route }: { navigation: any; route: any }) => {
 
   const handleDelete = () => {
     if (statId !== null) {
-      deleteActivityStat(activityPath, statId);
+      deleteActivityStat(activityUuid, statId);
       ToastAndroid.show("Stat deleted", ToastAndroid.SHORT);
     }
     navigation.goBack();
@@ -119,7 +117,7 @@ const EditStat = ({ navigation, route }: { navigation: any; route: any }) => {
         </ButtonRow>
       ),
     });
-  }, [activityPath, dialogStat, navigation, theme, activity]);
+  }, [activityUuid, dialogStat, navigation, theme, activity]);
 
   return (
     <Fragment>

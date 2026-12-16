@@ -14,7 +14,6 @@ import {
   Unit,
   BinSize,
   BinnableSize,
-  ActivityPath,
   State,
 } from "../../Model/StoreTypes";
 import { binStart, binTimeSeries, extractValue } from "../../Model/Activity";
@@ -32,10 +31,8 @@ import { Canvas, Line, vec } from "@shopify/react-native-skia";
 import { ChevronDownIcon, ButtonRow, Button } from "../Element";
 import { useToday } from "../../Model/useToday";
 
-const ActivityGraph = ({ activityPath, graphIndex }: { activityPath: ActivityPath; graphIndex: number }) => {
-  const activity: ActivityType = useStore(
-    (state: State) => state.activities[activityPath.tabId]?.activities[activityPath.activityId],
-  );
+const ActivityGraph = ({ activityUuid, graphIndex }: { activityUuid: string; graphIndex: number }) => {
+  const activity: ActivityType = useStore((state: State) => state.activities[activityUuid]);
   const graph = activity.graphs[graphIndex];
   const weekStart = useStore((state: any) => state.weekStart);
   const theme = useAppTheme(activity.color);
@@ -145,7 +142,7 @@ const ActivityGraph = ({ activityPath, graphIndex }: { activityPath: ActivityPat
           options={binningOptions}
           selectedKey={graph.binSize}
           onSelect={(key) => {
-            setActivityGraph(activityPath, graphIndex, { ...graph, binSize: key as BinSize });
+            setActivityGraph(activityUuid, graphIndex, { ...graph, binSize: key as BinSize });
           }}
           visible={binMenuVisible}
           setVisible={setBinMenuVisible}
@@ -155,7 +152,7 @@ const ActivityGraph = ({ activityPath, graphIndex }: { activityPath: ActivityPat
         <SubUnitMenu
           subUnitNames={subUnitNames}
           subUnitName={graph.subUnit}
-          setSubUnitName={(name) => setActivityGraph(activityPath, graphIndex, { ...graph, subUnit: name })}
+          setSubUnitName={(name) => setActivityGraph(activityUuid, graphIndex, { ...graph, subUnit: name })}
           menuVisible={subUnitMenuVisible}
           setMenuVisible={setSubUnitMenuVisible}
           theme={theme}
@@ -163,7 +160,7 @@ const ActivityGraph = ({ activityPath, graphIndex }: { activityPath: ActivityPat
         {/* Tags menu */}
         <TagMenu
           tags={graph.tagFilters}
-          onChange={(tags) => setActivityGraph(activityPath, graphIndex, { ...graph, tagFilters: tags })}
+          onChange={(tags) => setActivityGraph(activityUuid, graphIndex, { ...graph, tagFilters: tags })}
           menuVisible={tagsMenuVisible}
           setMenuVisible={setTagsMenuVisible}
           activityTags={activity.tags}
@@ -187,7 +184,7 @@ const ActivityGraph = ({ activityPath, graphIndex }: { activityPath: ActivityPat
               key={type}
               onPress={() => {
                 setGraphTypeMenuVisible(false);
-                setActivityGraph(activityPath, graphIndex, { ...graph, graphType: type as GraphType });
+                setActivityGraph(activityUuid, graphIndex, { ...graph, graphType: type as GraphType });
               }}
               title={<View style={{ flexDirection: "row", alignItems: "center" }}>{graphLabel(type)}</View>}
               trailingIcon={graph.graphType === type ? "check" : undefined}
@@ -204,19 +201,19 @@ const ActivityGraph = ({ activityPath, graphIndex }: { activityPath: ActivityPat
         onDelete={
           activity.graphs.length > 1
             ? () => {
-                deleteActivityGraph(activityPath, graphIndex);
+                deleteActivityGraph(activityUuid, graphIndex);
                 setGraphDialogVisible(false);
                 ToastAndroid.show("Graph deleted", ToastAndroid.SHORT);
               }
             : undefined
         }
         onClone={() => {
-          cloneActivityGraph(activityPath, graphIndex);
+          cloneActivityGraph(activityUuid, graphIndex);
           setGraphDialogVisible(false);
           ToastAndroid.show("Graph cloned", ToastAndroid.SHORT);
         }}
         onConfirm={() => {
-          setActivityGraph(activityPath, graphIndex, { ...graph, label: graphDialogNameInput });
+          setActivityGraph(activityUuid, graphIndex, { ...graph, label: graphDialogNameInput });
           setGraphDialogVisible(false);
         }}
         theme={theme}

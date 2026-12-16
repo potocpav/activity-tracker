@@ -11,17 +11,7 @@ import { Button, Switch } from "../Components/Element";
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { ListSection, ListItem, ListIcon } from "../Components/List";
 import { SafeAreaView } from "react-native-safe-area-context";
-import {
-  allHints,
-  ActivityType,
-  DataPoint,
-  Unit,
-  ActivityTab,
-  stripUuids,
-  generateUuids,
-  dayToISO,
-  defaultDataFilter,
-} from "../Model/StoreTypes";
+import { allHints, ActivityType, DataPoint, Unit, NewActivity, dayToISO, defaultDataFilter } from "../Model/StoreTypes";
 import * as D from "../Model/Date";
 import { SystemBars } from "../Components/SystemBars";
 import * as SQLite from "expo-sqlite";
@@ -98,13 +88,11 @@ const Settings = () => {
       ? state
       : {
           ...state,
-          activities: state.activities.map((tab: ActivityTab) => ({
-            ...tab,
-            activities: tab.activities.filter((activity: ActivityType) => !activity.locked),
-          })),
+          activities: Object.fromEntries(
+            Object.entries(state.activities).filter(([_, activity]) => !(activity as ActivityType).locked),
+          ),
         };
-    const stateWithoutUuids = stripUuids({ ...exported });
-    const data = JSON.stringify({ ...partialize(stateWithoutUuids), version: version }, null, 2);
+    const data = JSON.stringify({ ...partialize(exported), version: version }, null, 2);
     const file = new File(Paths.cache, `activities-${dayToISO(D.today())}.json`);
     try {
       if (file.exists) {
@@ -145,12 +133,10 @@ const Settings = () => {
         let migrated = migrate(json, json.version);
 
         // Every stored date must read back as a calendar day.
-        const unreadable = migrated.activities.flatMap((tab: ActivityTab) =>
-          tab.activities.flatMap((activity: ActivityType) =>
-            activity.dataPoints
-              .filter((dp: DataPoint) => D.fromISODate(dp.date) === null)
-              .map((dp: DataPoint) => `${activity.name}: "${dp.date}"`),
-          ),
+        const unreadable = (Object.values(migrated.activities) as ActivityType[]).flatMap((activity: ActivityType) =>
+          activity.dataPoints
+            .filter((dp: DataPoint) => D.fromISODate(dp.date) === null)
+            .map((dp: DataPoint) => `${activity.name}: "${dp.date}"`),
         );
         if (unreadable.length > 0) {
           const shown = unreadable.slice(0, 5).join("\n");
@@ -166,16 +152,17 @@ const Settings = () => {
         // sort data points by date
         migrated = {
           ...migrated,
-          activities: migrated.activities.map((tab: ActivityTab) => ({
-            ...tab,
-            activities: tab.activities.map((activity: ActivityType) => ({
-              ...activity,
-              dataPoints: [...activity.dataPoints].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)),
-            })),
-          })),
+          activities: Object.fromEntries(
+            Object.entries(migrated.activities as Record<string, ActivityType>).map(([uuid, activity]) => [
+              uuid,
+              {
+                ...activity,
+                dataPoints: [...activity.dataPoints].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)),
+              },
+            ]),
+          ),
         };
 
-        generateUuids(migrated);
         setState(migrated);
         ToastAndroid.show("Data imported successfully", ToastAndroid.SHORT);
       } catch (error) {
@@ -199,7 +186,7 @@ const Settings = () => {
         const habits = db.getAllSync("SELECT * FROM Habits ORDER BY position ASC");
         const repetitions = db.getAllSync("SELECT * FROM Repetitions ORDER BY timestamp ASC");
 
-        let activities: ActivityType[] = [];
+        let activities: NewActivity[] = [];
 
         for (const habit of habits as any) {
           const isNumeric = habit.type === 1;
@@ -228,7 +215,7 @@ const Settings = () => {
           const unit: Unit = isNumeric
             ? { type: "single", unit: { type: "number", symbol: habit.unit } }
             : { type: "none" };
-          const activity: ActivityType = {
+          const activity: NewActivity = {
             uuid: Crypto.randomUUID(),
             name: habit.name,
             description: habit.question,

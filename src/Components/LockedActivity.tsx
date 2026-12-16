@@ -48,7 +48,7 @@ const LockedActivity: React.FC<{ activity: ActivityType; navigation: any }> = ({
 };
 
 /**
- * Wraps a screen that shows a single activity, taken from `route.params.activityPath`.
+ * Wraps a screen that shows a single activity, taken from `route.params.activityUuid`.
  * While that activity is locked and the user has not authenticated, the unlock prompt
  * is rendered instead, so the screen itself never sees the activity's data.
  *
@@ -57,9 +57,9 @@ const LockedActivity: React.FC<{ activity: ActivityType; navigation: any }> = ({
  */
 export const withActivityLock = <P extends { navigation: any; route: any }>(Screen: React.ComponentType<P>) => {
   const Wrapped = (props: P) => {
-    const activityPath = props.route.params?.activityPath;
+    const activityUuid = props.route.params?.activityUuid;
     const activity: ActivityType | undefined = useStore((state: State) =>
-      activityPath ? state.activities[activityPath.tabId]?.activities[activityPath.activityId] : undefined,
+      activityUuid ? state.activities[activityUuid] : undefined,
     );
     const authenticated = useAuthenticated();
 

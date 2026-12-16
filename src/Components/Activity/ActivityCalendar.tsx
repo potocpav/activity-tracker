@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { StyleSheet, Text, View, ToastAndroid } from "react-native";
 import useStore from "../../Model/Store";
-import { ActivityPath, ActivityType, StatValue, State } from "../../Model/StoreTypes";
+import { ActivityType, StatValue, State } from "../../Model/StoreTypes";
 import TagMenu from "../TagMenu";
 import Calendar from "../Calendar";
 import ValueMenu from "../ValueMenu";
@@ -13,12 +13,12 @@ import { Button, ButtonRow } from "../Element";
 
 type ActivityCalendarProps = {
   navigation: any;
-  activityPath: ActivityPath;
+  activityUuid: string;
   calendarIndex: number;
 };
 
-const ActivityCalendar = ({ navigation, activityPath, calendarIndex }: ActivityCalendarProps) => {
-  const activity = useStore((state: State) => state.activities[activityPath.tabId].activities[activityPath.activityId]);
+const ActivityCalendar = ({ navigation, activityUuid, calendarIndex }: ActivityCalendarProps) => {
+  const activity = useStore((state: State) => state.activities[activityUuid]);
   const calendar = activity.calendars[calendarIndex];
   const theme = useAppTheme(activity.color);
 
@@ -55,7 +55,7 @@ const ActivityCalendar = ({ navigation, activityPath, calendarIndex }: ActivityC
       </ButtonRow>
       <View style={{ marginVertical: 5 }}>
         {calendarIndex === 0 && activity.dataPoints.length > 20 && <Hint hint="rename_calendar" />}
-        <Calendar navigation={navigation} activityPath={activityPath} calendarIndex={calendarIndex} />
+        <Calendar navigation={navigation} activityUuid={activityUuid} calendarIndex={calendarIndex} />
       </View>
       {calendarIndex === 0 && activity.dataPoints.length > 0 && <Hint hint="calendar_introduction" />}
       {calendarIndex === 0 && activity.unit.type === "none" && activity.dataPoints.length > 10 && (
@@ -67,7 +67,7 @@ const ActivityCalendar = ({ navigation, activityPath, calendarIndex }: ActivityC
             tags={calendar.tagFilters}
             activity={activity}
             onChange={(tags) => {
-              setActivityCalendar(activityPath, calendarIndex, { ...calendar, tagFilters: tags });
+              setActivityCalendar(activityUuid, calendarIndex, { ...calendar, tagFilters: tags });
             }}
             menuVisible={tagsMenuVisible}
             setMenuVisible={setTagsMenuVisible}
@@ -78,7 +78,7 @@ const ActivityCalendar = ({ navigation, activityPath, calendarIndex }: ActivityC
         <SubUnitMenu
           subUnitNames={subUnitNames}
           subUnitName={calendar.subUnit}
-          setSubUnitName={(name) => setActivityCalendar(activityPath, calendarIndex, { ...calendar, subUnit: name })}
+          setSubUnitName={(name) => setActivityCalendar(activityUuid, calendarIndex, { ...calendar, subUnit: name })}
           menuVisible={subUnitMenuVisible}
           setMenuVisible={setSubUnitMenuVisible}
           theme={theme}
@@ -86,7 +86,7 @@ const ActivityCalendar = ({ navigation, activityPath, calendarIndex }: ActivityC
         {activity.unit !== null && (
           <ValueMenu
             value={calendar.value}
-            onChange={(v: StatValue) => setActivityCalendar(activityPath, calendarIndex, { ...calendar, value: v })}
+            onChange={(v: StatValue) => setActivityCalendar(activityUuid, calendarIndex, { ...calendar, value: v })}
             menuVisible={valueMenuVisible}
             setMenuVisible={setValueMenuVisible}
             theme={theme}
@@ -103,19 +103,19 @@ const ActivityCalendar = ({ navigation, activityPath, calendarIndex }: ActivityC
         onDelete={
           activity.calendars.length > 1
             ? () => {
-                deleteActivityCalendar(activityPath, calendarIndex);
+                deleteActivityCalendar(activityUuid, calendarIndex);
                 setCalendarDialogVisible(false);
                 ToastAndroid.show("Calendar deleted", ToastAndroid.SHORT);
               }
             : undefined
         }
         onClone={() => {
-          cloneActivityCalendar(activityPath, calendarIndex);
+          cloneActivityCalendar(activityUuid, calendarIndex);
           setCalendarDialogVisible(false);
           ToastAndroid.show("Calendar cloned", ToastAndroid.SHORT);
         }}
         onConfirm={() => {
-          setActivityCalendar(activityPath, calendarIndex, { ...calendar, label: calendarDialogNameInput });
+          setActivityCalendar(activityUuid, calendarIndex, { ...calendar, label: calendarDialogNameInput });
           setCalendarDialogVisible(false);
         }}
         theme={theme}
