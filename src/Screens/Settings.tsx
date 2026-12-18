@@ -28,6 +28,8 @@ const Settings = () => {
   const setBlackBackground = useStore((state: any) => state.setBlackBackground);
   const weekStart = useStore((state: any) => state.weekStart);
   const setWeekStart = useStore((state: any) => state.setWeekStart);
+  const dayEndHour: number = useStore((state: any) => state.dayEndHour);
+  const setDayEndHour = useStore((state: any) => state.setDayEndHour);
   const hideLockedActivities = useStore((state: any) => state.hideLockedActivities);
   const setHideLockedActivities = useStore((state: any) => state.setHideLockedActivities);
   const forceBiometrics = useStore((state: any) => state.forceBiometrics);
@@ -228,6 +230,12 @@ const Settings = () => {
               description={weekStart == "sunday" ? "Sunday" : "Monday"}
               onPress={() => setWeekStart(weekStart == "sunday" ? "monday" : "sunday")}
               icon="calendar"
+            />
+            <ListItem
+              title="Day ends at"
+              description={dayEndHour === 0 ? "Midnight" : `${dayEndHour} a.m.`}
+              onPress={() => setDayEndHour(dayEndHour === 0 ? 3 : 0)}
+              icon="weather-night"
             />
           </ListSection>
 

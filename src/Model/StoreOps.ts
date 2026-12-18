@@ -1,11 +1,4 @@
-import type {
-  ActivityTab,
-  ActivityType,
-  DataPoint,
-  NewActivity,
-  PointFilter,
-  Tombstone,
-} from "./StoreTypes";
+import type { ActivityTab, ActivityType, DataPoint, NewActivity, PointFilter, Tombstone } from "./StoreTypes";
 import { copyTagGroups } from "./Tags.ts";
 import type { Env } from "./Uuid";
 import { byOrder, keyBetween, keysBetween } from "./Order.ts";

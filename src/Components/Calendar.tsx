@@ -28,7 +28,7 @@ type CalendarComponentProps = {
 
 const ITEM_MARGIN = 2;
 /** Weeks the calendar always keeps scrollable ahead of this week, to plan into */
-const MIN_FUTURE_WEEKS = 8;
+const MIN_FUTURE_WEEKS = 4;
 /** Weeks it always keeps scrollable behind this week, however little data reaches back */
 const MIN_PAST_WEEKS = 44;
 

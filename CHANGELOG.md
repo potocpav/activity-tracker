@@ -66,6 +66,7 @@
 #### Data points
 
 - Step the data point date with arrows, and show the day's name
+- A setting for when the day ends: at midnight, or at 3 a.m. for those who log late
 
 #### Bug fixes
 

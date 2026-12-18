@@ -264,7 +264,7 @@ const FilterEditor = ({
           />
           <Text style={{ color: theme.onSurfaceVariant, fontSize: 12, paddingTop: 6 }}>
             {value.tagFilters.length === 0
-              ? "Any tags. Tap tags to allow only them, or None for points without a tag of the row."
+              ? "Any tags."
               : describeTagFilters(value.tagFilters, activity.tagGroups).join(" ∧ ")}
           </Text>
         </Section>

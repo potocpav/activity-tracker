@@ -12,6 +12,7 @@ import {
   startMeasurement as startMeasurementCommand,
 } from "./Ble";
 
+import { setDayEndHour } from "./useToday";
 import { Device } from "react-native-ble-plx";
 import { create } from "zustand";
 import {
@@ -63,6 +64,7 @@ export const partialize = (state: State) => ({
   theme: state.theme,
   blackBackground: state.blackBackground,
   weekStart: state.weekStart,
+  dayEndHour: state.dayEndHour,
   hideLockedActivities: state.hideLockedActivities,
   forceBiometrics: state.forceBiometrics,
   exportLockedActivities: state.exportLockedActivities,
@@ -87,6 +89,7 @@ const useStore = create<State>()(
       theme: "system",
       blackBackground: false,
       weekStart: "monday",
+      dayEndHour: 0,
       hideLockedActivities: false,
       forceBiometrics: false,
       exportLockedActivities: true,
@@ -149,6 +152,10 @@ const useStore = create<State>()(
 
       setWeekStart: (weekStart: "sunday" | "monday") => {
         set({ weekStart: weekStart });
+      },
+
+      setDayEndHour: (dayEndHour: number) => {
+        set({ dayEndHour });
       },
 
       setHideLockedActivities: (hideLockedActivities: boolean) => {
@@ -740,5 +747,9 @@ const useStore = create<State>()(
     },
   ),
 );
+
+// "Today" follows the setting, also once the persisted state is loaded or restored
+setDayEndHour(useStore.getState().dayEndHour);
+useStore.subscribe((state: State) => setDayEndHour(state.dayEndHour));
 
 export default useStore;

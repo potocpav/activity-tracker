@@ -156,8 +156,15 @@ export const day = (year: number, month: number, dayOfMonth: number): Day => ({
 /** The local calendar date of a `Date`, discarding its time of day. */
 export const fromDate = (date: Date): Day => day(date.getFullYear(), date.getMonth() + 1, date.getDate());
 
-/** The current local calendar date. */
-export const today = (): Day => fromDate(new Date());
+/**
+ * The current day: the local calendar date, except that a day can last into the next
+ * morning, until `dayEndHour` o'clock (0 for midnight).
+ */
+export const today = (dayEndHour: number = 0): Day => {
+  const now = new Date();
+  const date = fromDate(now);
+  return now.getHours() < dayEndHour ? add(-1, date) : date;
+};
 
 /** Parses `YYYY-MM-DD`; `null` if the text is not such a date. */
 export const fromISODate = (text: string): Day | null => {

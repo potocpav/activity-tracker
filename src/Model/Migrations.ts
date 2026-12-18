@@ -21,7 +21,7 @@ const fillMissingUuidsLegacy = (persisted: any) => {
   });
 };
 
-export const version = 43;
+export const version = 44;
 
 export const migrate = (persisted: any, version: number) => {
   if (version < 6) {
@@ -240,6 +240,10 @@ export const migrate = (persisted: any, version: number) => {
     Object.values(persisted.activities as Record<string, any>).forEach((activity: any) =>
       migrateTagGroups(activity, newUuid),
     );
+  }
+  if (version < 44) {
+    // Days last until midnight, as before
+    persisted.dayEndHour = 0;
   }
   return persisted;
 };

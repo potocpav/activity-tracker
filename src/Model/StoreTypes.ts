@@ -368,6 +368,8 @@ export type State = {
   theme: "system" | "light" | "dark";
   blackBackground: boolean;
   weekStart: WeekStart;
+  // The hour of the next morning a day lasts until: 0 for midnight, 3 for 3 a.m.
+  dayEndHour: number;
 
   // Locked activities
   // Hide locked activities from the activity list until the user authenticates

@@ -11,6 +11,7 @@ import {
   DataFilter,
   DataSort,
 } from "./StoreTypes";
+import { appToday } from "./useToday";
 import * as D from "./Date";
 import { dataPointValue, extractValue, FilterContext, matchesPointFilter } from "./Filter";
 import { renderLongFormNumber, renderLongFormValue } from "./Unit";
@@ -221,7 +222,7 @@ export const filterDataPoints = (
 };
 
 export const calcStatValue = (stat: Stat, activity: ActivityType, weekStart: WeekStart) => {
-  const today = D.today();
+  const today = appToday();
   const interval = statPeriodInterval(stat.filter.period, today, dataExtent(activity.dataPoints, today), weekStart);
   const periodSlice = findZeroSlice(activity.dataPoints, (dp: DataPoint) => statPeriodCmp(dp, interval));
 
@@ -353,7 +354,7 @@ export const binTimeSeries = (
     bins[bins.length - 1].values.push(dp.value);
   }
   // pad till today
-  const today = D.today();
+  const today = appToday();
   while (D.compare(start(binIx + 1), today) <= 0) {
     binIx++;
     bins.push(bin(binIx));

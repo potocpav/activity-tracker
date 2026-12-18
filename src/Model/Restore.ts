@@ -15,6 +15,7 @@ export const settingKeys = [
   "theme",
   "blackBackground",
   "weekStart",
+  "dayEndHour",
   "hideLockedActivities",
   "forceBiometrics",
   "exportLockedActivities",
