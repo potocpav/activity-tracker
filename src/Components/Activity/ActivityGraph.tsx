@@ -147,6 +147,14 @@ const ActivityGraph = ({
         key="menusRow"
         style={{ flexDirection: "row", justifyContent: "center", alignItems: "center", flexWrap: "wrap" }}
       >
+        {/* Filter */}
+        <FilterButton
+          active={isPointFilterActive(graph.filter)}
+          theme={theme}
+          onPress={() =>
+            navigation.navigate("EditFilter", { activityUuid, target: { type: "graph", index: graphIndex } })
+          }
+        />
         {/* Binning menu */}
         <DropdownMenu
           options={binningOptions}
@@ -166,14 +174,6 @@ const ActivityGraph = ({
           menuVisible={subUnitMenuVisible}
           setMenuVisible={setSubUnitMenuVisible}
           theme={theme}
-        />
-        {/* Filter */}
-        <FilterButton
-          active={isPointFilterActive(graph.filter)}
-          theme={theme}
-          onPress={() =>
-            navigation.navigate("EditFilter", { activityUuid, target: { type: "graph", index: graphIndex } })
-          }
         />
         {/* Graph type menu */}
         <Menu
