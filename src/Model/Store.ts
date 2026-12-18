@@ -19,12 +19,13 @@ import {
   Unit,
   GraphProps,
   Stat,
-  TagFilter,
+  PointFilter,
+  StatFilter,
   ActivityType,
   DataPoint,
   ISODate,
   dayFromISO,
-  SetTag,
+  SetTagGroup,
   TagName,
   State,
   HintType,
@@ -38,7 +39,10 @@ import {
 import { areUnitsEqual } from "./Unit";
 import { persist, createJSONStorage } from "zustand/middleware";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { findZeroSlice, dayCmp, extractValue } from "./Activity";
+import { findZeroSlice, dayCmp } from "./Activity";
+import { matchesPointFilter, pointFilterOf, pruneFilter } from "./Filter";
+import { calendarFromFilter, graphFromFilter, statFromFilter } from "./DefaultActivity";
+import { applyTagGroups, fitPointTags } from "./Tags";
 import * as D from "./Date";
 import { version, migrate } from "./Migrations";
 import { env } from "./Uuid";
@@ -335,6 +339,28 @@ const useStore = create<State>()(
         );
       },
 
+      // Appends a stat, calendar or graph counting a filter's points; returns its index
+      addFromFilter: (
+        activityUuid: string,
+        kind: "stat" | "calendar" | "graph",
+        filter: StatFilter,
+        subUnit: string | null,
+      ): number => {
+        const activity = get().activities[activityUuid];
+        if (activity === undefined) {
+          return -1;
+        }
+        const points = pointFilterOf(filter);
+        const changed: ActivityType =
+          kind === "stat"
+            ? { ...activity, stats: [...activity.stats, statFromFilter(activity.unit, filter, subUnit)] }
+            : kind === "calendar"
+              ? { ...activity, calendars: [...activity.calendars, calendarFromFilter(activity.unit, points, subUnit)] }
+              : { ...activity, graphs: [...activity.graphs, graphFromFilter(activity.unit, points, subUnit)] };
+        set((state: any) => mapActivity(state, activityUuid, () => changed));
+        return (kind === "stat" ? changed.stats : kind === "calendar" ? changed.calendars : changed.graphs).length - 1;
+      },
+
       setActivityDataFilter: (activityUuid: string, dataFilter: DataFilter) => {
         set((state: any) =>
           mapActivity(state, activityUuid, (activity: ActivityType) => ({ ...activity, dataFilter })),
@@ -470,11 +496,20 @@ const useStore = create<State>()(
               subUnit: setSubUnitName(stat.subUnit),
             }));
 
-            // The values themselves are rescaled or dropped by the unit change, so the
-            // data filter's bounds on them no longer mean anything and are cleared.
+            // Value bounds follow renamed sub-units, and are dropped where the values
+            // changed kind or scale (see `pruneFilter`)
+            const renameSubUnit = (name: string | null): string | null | undefined => {
+              if (activity.unit.type === "single" && unit.type === "single") return name;
+              if (activity.unit.type === "multiple" && unit.type === "multiple") {
+                return unitMap.find((u) => u.oldName === name)?.newName;
+              }
+              return undefined;
+            };
+            const prune = <F extends PointFilter>(filter: F): F =>
+              pruneFilter(filter, activity.unit, unit, renameSubUnit);
+
             const newDataFilter: DataFilter = {
-              ...activity.dataFilter,
-              valueConstraints: [],
+              ...prune(activity.dataFilter),
               sort:
                 unit.type === "none"
                   ? { ...activity.dataFilter.sort, key: "date", subUnit: null }
@@ -485,9 +520,9 @@ const useStore = create<State>()(
               ...activity,
               unit,
               dataPoints: newDataPoints,
-              calendars: newCalendars,
-              graphs: newGraphs,
-              stats: newStats,
+              calendars: newCalendars.map((calendar) => ({ ...calendar, filter: prune(calendar.filter) })),
+              graphs: newGraphs.map((graph) => ({ ...graph, filter: prune(graph.filter) })),
+              stats: newStats.map((stat) => ({ ...stat, filter: prune(stat.filter) })),
               dataFilter: newDataFilter,
             };
             return newActivity;
@@ -495,71 +530,21 @@ const useStore = create<State>()(
         );
       },
 
-      setTags: (activityUuid: string, tags: SetTag[]) => {
+      // Saves edited tag groups (see `applyTagGroups`): points keep the leftmost tag of each group
+      setTagGroups: (activityUuid: string, groups: SetTagGroup[]) => {
         const activity = get().activities[activityUuid];
         if (activity === undefined) {
           return;
         }
-        const resolved = Ops.resolveTags(activity.tags, tags, env);
-        if (resolved === null) {
+        const change = applyTagGroups(activity, groups, env);
+        if (change === null) {
           console.error("Tag names must be unique");
           return;
         }
-
-        const updateTag = (tagName: TagName) => tags.find((t: SetTag) => t.oldTagName === tagName)?.name ?? null;
-        const updateTags = (tags: TagName[] | undefined) => {
-          if (tags === undefined) {
-            return undefined;
-          } else {
-            const newTags = tags.map((t: TagName) => updateTag(t)).filter((t: TagName | null) => t !== null);
-            if (newTags.length > 0) {
-              return newTags;
-            } else {
-              return undefined;
-            }
-          }
-        };
-        const updateTagFilters = (tagFilters: TagFilter[]): TagFilter[] =>
-          tagFilters
-            .map((tf: TagFilter) => ({
-              ...tf,
-              name: updateTag(tf.name),
-            }))
-            .filter((tf: any) => tf.name !== null) as TagFilter[];
-
         set((state: State) =>
           Ops.recordDeletedTags(
-            mapActivity(state, activityUuid, (activity: ActivityType) => {
-              const newActivity: ActivityType = {
-                ...activity,
-                tags: resolved.tags,
-                stats: activity.stats.map((stat: Stat) => ({
-                  ...stat,
-                  tagFilters: updateTagFilters(stat.tagFilters),
-                })),
-                calendars: activity.calendars.map((calendar: CalendarProps) => ({
-                  ...calendar,
-                  tagFilters: updateTagFilters(calendar.tagFilters),
-                })),
-                graphs: activity.graphs.map((graph: GraphProps) => ({
-                  ...graph,
-                  tagFilters: updateTagFilters(graph.tagFilters),
-                })),
-                dataPoints: activity.dataPoints.map((dp: DataPoint) => {
-                  const newTags = updateTags(dp.tags);
-                  if (newTags === undefined) {
-                    return dp;
-                  } else {
-                    return {
-                      ...dp,
-                      tags: newTags,
-                    };
-                  }
-                }),
-              };
-              return newActivity;
-            }),
-            resolved.removedUuids,
+            mapActivity(state, activityUuid, () => change.activity),
+            change.removedTagUuids,
             env,
           ),
         );
@@ -573,9 +558,8 @@ const useStore = create<State>()(
         var insertIndex: number = NaN;
         set((state: any) =>
           mapActivity(state, activityUuid, (activity: ActivityType) => {
-            if (updatedDataPoint.tags?.length === 0) {
-              delete updatedDataPoint.tags;
-            }
+            // At most one tag of each group; no `tags` at all when there are none
+            updatedDataPoint = fitPointTags(updatedDataPoint, activity.tagGroups);
             const updatedDataPoints = [...activity.dataPoints];
             // The edited point, found by uuid; a missing uuid matches no point (see `Ops.isUuid`)
             const foundIndex = Ops.isUuid(dataPointUuid)
@@ -609,16 +593,16 @@ const useStore = create<State>()(
         set((state: State) => Ops.deleteDataPoints(state, activityUuid, (_, index) => index !== dataPointIndex, env));
       },
 
-      deleteActivityDataPointByDate: (activityUuid: string, date: ISODate, tagFilters: TagFilter[]) => {
+      deleteActivityDataPointByDate: (activityUuid: string, date: ISODate, filter: PointFilter) => {
         const activity = get().activities[activityUuid];
         if (activity === undefined) {
           return;
         }
-        // The first point of the day that the tag filters count
+        // The first point of the day that the filter counts, which is one the calendar shows
         const day = dayFromISO(date);
         const [dayStart, dayEnd] = findZeroSlice(activity.dataPoints, (dp) => dayCmp(dp, day));
         for (let k = dayStart; k < dayEnd; k++) {
-          if (extractValue(activity.dataPoints[k], tagFilters, null) !== null) {
+          if (matchesPointFilter(activity.dataPoints[k], filter, activity)) {
             set((state: State) => Ops.deleteDataPoints(state, activityUuid, (_, index) => index !== k, env));
             return;
           }

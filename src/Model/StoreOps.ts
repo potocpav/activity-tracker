@@ -1,4 +1,12 @@
-import type { ActivityTab, ActivityType, DataPoint, NewActivity, SetTag, Tag, Tombstone } from "./StoreTypes";
+import type {
+  ActivityTab,
+  ActivityType,
+  DataPoint,
+  NewActivity,
+  PointFilter,
+  Tombstone,
+} from "./StoreTypes";
+import { copyTagGroups } from "./Tags.ts";
 import type { Env } from "./Uuid";
 import { byOrder, keyBetween, keysBetween } from "./Order.ts";
 
@@ -158,13 +166,24 @@ export const deleteActivities = (model: Model, activityUuids: string[], env: Env
 export const deleteActivity = (model: Model, activityUuid: string, env: Env): Model =>
   deleteActivities(model, [activityUuid], env);
 
-/** A copy of an activity with new uuids for it, its data points and its tags. */
-export const copyWithNewUuids = <A extends NewActivity>(activity: A, env: Env): A => ({
-  ...activity,
-  uuid: env.newUuid(),
-  dataPoints: activity.dataPoints.map((dp) => ({ ...dp, uuid: env.newUuid() })),
-  tags: activity.tags.map((tag) => ({ ...tag, uuid: env.newUuid() })),
-});
+/** A copy of an activity with new uuids for it, its data points, its tag groups and tags. Filters follow the groups. */
+export const copyWithNewUuids = <A extends NewActivity>(activity: A, env: Env): A => {
+  const { groups, groupUuids } = copyTagGroups(activity.tagGroups, env);
+  const regroup = <F extends PointFilter>(filter: F): F => ({
+    ...filter,
+    tagFilters: filter.tagFilters.map((tf) => ({ ...tf, groupUuid: groupUuids.get(tf.groupUuid) ?? tf.groupUuid })),
+  });
+  return {
+    ...activity,
+    uuid: env.newUuid(),
+    dataPoints: activity.dataPoints.map((dp) => ({ ...dp, uuid: env.newUuid() })),
+    tagGroups: groups,
+    stats: activity.stats.map((stat) => ({ ...stat, filter: regroup(stat.filter) })),
+    calendars: activity.calendars.map((calendar) => ({ ...calendar, filter: regroup(calendar.filter) })),
+    graphs: activity.graphs.map((graph) => ({ ...graph, filter: regroup(graph.filter) })),
+    dataFilter: regroup(activity.dataFilter),
+  };
+};
 
 /** Inserts a copy of an activity right after it. */
 export const duplicateActivity = (model: Model, activityUuid: string, env: Env): Model => {
@@ -262,30 +281,6 @@ export const deleteDataPointsByUuid = (model: Model, activityUuid: string, uuids
     return model;
   }
   return deleteDataPoints(model, activityUuid, (dp) => !(isUuid(dp.uuid) && remove.has(dp.uuid)), env);
-};
-
-/**
- * The tags an activity gets from the tag editor. A tag keeps its uuid when renamed
- * (`oldTagName` points at it); new tags get new uuids, and dropped tags get tombstones.
- * Returns null if the names are not unique.
- */
-export const resolveTags = (
-  current: Tag[],
-  edited: SetTag[],
-  env: Env,
-): { tags: Tag[]; removedUuids: string[] } | null => {
-  const names = edited.map((t) => t.name);
-  const oldNames = edited.map((t) => t.oldTagName).filter((name) => name !== null);
-  if (new Set(names).size !== names.length || new Set(oldNames).size !== oldNames.length) {
-    return null;
-  }
-  const tags = edited.map((t) => ({
-    uuid: current.find((tag) => tag.name === t.oldTagName)?.uuid ?? env.newUuid(),
-    name: t.name,
-    color: t.color,
-  }));
-  const keptUuids = new Set(tags.map((tag) => tag.uuid));
-  return { tags, removedUuids: current.filter((tag) => !keptUuids.has(tag.uuid)).map((tag) => tag.uuid) };
 };
 
 export const recordDeletedTags = (model: Model, uuids: string[], env: Env): Model =>

@@ -1,4 +1,4 @@
-import { Unit, SubUnit, RatingUnit } from "./StoreTypes";
+import type { Unit, SubUnit, RatingUnit } from "./StoreTypes";
 
 export const isSummable = (unit: SubUnit): boolean => {
   switch (unit.type) {
@@ -57,13 +57,17 @@ export const numberToString = (value: number | null, unit: SubUnit): string => {
           }
         }
         case "seconds": {
-          const v = Math.abs(value) + 0.5; // add 0.5 seconds to avoid rounding errors
+          // Whole hundredths first, so the fraction and the whole seconds round together:
+          // 0.74 is 0:00.74, and 59.999 is 1:00
+          const hundredths = Math.round(Math.abs(value) * 100);
+          const whole = Math.floor(hundredths / 100);
           const sign = value < 0 ? "-" : "";
-          const hours = Math.floor(v / 3600);
-          const minutes = Math.floor((v - hours * 3600) / 60);
-          const seconds = Math.floor(v - hours * 3600 - minutes * 60);
+          const hours = Math.floor(whole / 3600);
+          const minutes = Math.floor((whole - hours * 3600) / 60);
+          const seconds = whole - hours * 3600 - minutes * 60;
 
-          const fractionalPart = Math.abs(value % 1) < 0.005 ? "" : `.${(value % 1).toFixed(2).split(".")[1]}`;
+          const fraction = hundredths % 100;
+          const fractionalPart = fraction === 0 ? "" : `.${fraction.toString().padStart(2, "0")}`;
           if (hours == 0) {
             return `${sign}${minutes.toString()}:${seconds.toString().padStart(2, "0")}${fractionalPart}`;
           } else {
@@ -171,7 +175,8 @@ export const numberToString = (value: number | null, unit: SubUnit): string => {
             return "V17+";
           }
           if (Math.abs((value % 1) - 0.5) < 0.1) {
-            return `V${Math.round(value - 1).toString()}/V${Math.round(value).toString()}`;
+            // Between two grades: 1.4 to 1.6 is V1/V2
+            return `V${Math.floor(value).toString()}/V${(Math.floor(value) + 1).toString()}`;
           } else {
             return `V${Math.round(value).toString()}`;
           }

@@ -2,6 +2,7 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 
 import * as Ops from "./StoreOps.ts";
+import * as Tags from "./Tags.ts";
 import { compareOrder, keyBetween, keysBetween } from "./Order.ts";
 import type { NewActivity, Tag } from "./StoreTypes";
 import type { Env } from "./Uuid";
@@ -19,12 +20,12 @@ const activity = (uuid: string, extra: Partial<NewActivity> = {}): NewActivity =
     description: "",
     unit: { type: "none" },
     dataPoints: [],
-    tags: [],
+    tagGroups: [],
     color: 0,
     stats: [],
     calendars: [],
     graphs: [],
-    dataFilter: {} as any,
+    dataFilter: { tagFilters: [] } as any,
     special: null,
     locked: false,
     ...extra,
@@ -189,7 +190,8 @@ describe("duplicating activities", () => {
     const tag: Tag = { uuid: "t", name: "gym", color: 1 };
     const withData = Ops.mapActivity(model, "b", (a) => ({
       ...a,
-      tags: [tag],
+      tagGroups: [{ uuid: "g", tags: [tag] }],
+      dataFilter: { tagFilters: [{ groupUuid: "g", tags: ["gym"] }] } as any,
       dataPoints: [{ uuid: "p", date: "2026-01-01", tags: ["gym"] }],
     }));
     const after = Ops.duplicateActivity(withData, "b", env);
@@ -197,7 +199,10 @@ describe("duplicating activities", () => {
     const copy = Ops.tabActivities(after.activities, tab)[2];
     assert.notEqual(copy.uuid, "b");
     assert.notEqual(copy.dataPoints[0].uuid, "p");
-    assert.notEqual(copy.tags[0].uuid, "t");
+    assert.notEqual(copy.tagGroups[0].tags[0].uuid, "t");
+    // The copy's filters follow its own groups
+    assert.notEqual(copy.tagGroups[0].uuid, "g");
+    assert.equal(copy.dataFilter.tagFilters[0].groupUuid, copy.tagGroups[0].uuid);
     assert.deepEqual(copy.dataPoints[0].tags, ["gym"]);
     assert.equal(after.activities["b"].dataPoints[0].uuid, "p");
   });
@@ -262,7 +267,7 @@ describe("tags", () => {
 
   test("a renamed tag keeps its uuid; a new one gets one; a dropped one is reported", () => {
     const env = testEnv();
-    const result = Ops.resolveTags(
+    const result = Tags.resolveTags(
       current,
       [
         { oldTagName: "gym", name: "weights", color: 1 },
@@ -279,7 +284,7 @@ describe("tags", () => {
   });
 
   test("rejects repeated names", () => {
-    const result = Ops.resolveTags(
+    const result = Tags.resolveTags(
       current,
       [
         { oldTagName: "gym", name: "x", color: 1 },

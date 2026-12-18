@@ -205,9 +205,7 @@ const RestoreBackup = ({ navigation, route }: { navigation: any; route: { params
                   <Text style={styles.description}>
                     {selected.size} of {choosable.length} selected
                   </Text>
-                  {unchanged.length > 0 && (
-                    <Text style={styles.description}>{unchanged.length} unchanged</Text>
-                  )}
+                  {unchanged.length > 0 && <Text style={styles.description}>{unchanged.length} unchanged</Text>}
                 </View>
                 {choosable.length > 0 && (
                   <Fragment>

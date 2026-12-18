@@ -15,11 +15,13 @@ import {
   BinSize,
   BinnableSize,
   State,
+  TagGroup,
 } from "../../Model/StoreTypes";
-import { binStart, binTimeSeries, extractValue } from "../../Model/Activity";
+import { binStart, binTimeSeries } from "../../Model/Activity";
+import { extractValue, isPointFilterActive } from "../../Model/Filter";
+import { FilterButton, FilterLabel } from "../FilterLabel";
 import * as D from "../../Model/Date";
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
-import TagMenu from "../TagMenu";
 import SubUnitMenu from "../SubUnitMenu";
 import DropdownMenu from "../DropdownMenu";
 import RenameDialog from "../RenameDialog";
@@ -31,7 +33,15 @@ import { Canvas, Line, vec } from "@shopify/react-native-skia";
 import { ChevronDownIcon, ButtonRow, Button } from "../Element";
 import { useToday } from "../../Model/useToday";
 
-const ActivityGraph = ({ activityUuid, graphIndex }: { activityUuid: string; graphIndex: number }) => {
+const ActivityGraph = ({
+  navigation,
+  activityUuid,
+  graphIndex,
+}: {
+  navigation: any;
+  activityUuid: string;
+  graphIndex: number;
+}) => {
   const activity: ActivityType = useStore((state: State) => state.activities[activityUuid]);
   const graph = activity.graphs[graphIndex];
   const weekStart = useStore((state: any) => state.weekStart);
@@ -47,7 +57,6 @@ const ActivityGraph = ({ activityUuid, graphIndex }: { activityUuid: string; gra
 
   const [binMenuVisible, setBinMenuVisible] = useState(false);
   const [subUnitMenuVisible, setSubUnitMenuVisible] = useState(false);
-  const [tagsMenuVisible, setTagsMenuVisible] = useState(false);
   const [graphTypeMenuVisible, setGraphTypeMenuVisible] = useState(false);
 
   const [graphDialogVisible, setGraphDialogVisible] = useState(false);
@@ -129,10 +138,12 @@ const ActivityGraph = ({ activityUuid, graphIndex }: { activityUuid: string; gra
           graph={graph}
           dataPoints={activity.dataPoints}
           activityUnit={activity.unit}
+          tagGroups={activity.tagGroups}
           weekStart={weekStart}
           theme={theme}
         />
       </View>
+      <FilterLabel activity={activity} filter={graph.filter} theme={theme} />
       <View
         key="menusRow"
         style={{ flexDirection: "row", justifyContent: "center", alignItems: "center", flexWrap: "wrap" }}
@@ -157,14 +168,13 @@ const ActivityGraph = ({ activityUuid, graphIndex }: { activityUuid: string; gra
           setMenuVisible={setSubUnitMenuVisible}
           theme={theme}
         />
-        {/* Tags menu */}
-        <TagMenu
-          tags={graph.tagFilters}
-          onChange={(tags) => setActivityGraph(activityUuid, graphIndex, { ...graph, tagFilters: tags })}
-          menuVisible={tagsMenuVisible}
-          setMenuVisible={setTagsMenuVisible}
-          activityTags={activity.tags}
-          activity={activity}
+        {/* Filter */}
+        <FilterButton
+          active={isPointFilterActive(graph.filter)}
+          theme={theme}
+          onPress={() =>
+            navigation.navigate("EditFilter", { activityUuid, target: { type: "graph", index: graphIndex } })
+          }
         />
         {/* Graph type menu */}
         <Menu
@@ -382,6 +392,7 @@ type ActivityChart = {
   graph: GraphProps;
   dataPoints: DataPoint[];
   activityUnit: Unit;
+  tagGroups: TagGroup[];
   weekStart: WeekStart;
   theme: any;
 };
@@ -399,7 +410,7 @@ const linearRegression = (values: { x: number; y: number }[]) => {
   return { slope, intercept };
 };
 
-const ActivityChart = ({ height, graph, dataPoints, activityUnit, weekStart, theme }: ActivityChart) => {
+const ActivityChart = ({ height, graph, dataPoints, activityUnit, tagGroups, weekStart, theme }: ActivityChart) => {
   const windowDimensions = useWindowDimensions();
   const today = useToday();
 
@@ -412,7 +423,7 @@ const ActivityChart = ({ height, graph, dataPoints, activityUnit, weekStart, the
   const filteredValues: { date: ISODate; value: number }[] = dataPoints
     .map((dp: DataPoint) => ({
       date: dp.date,
-      value: extractValue(dp, graph.tagFilters, graph.subUnit),
+      value: extractValue(dp, graph.filter, graph.subUnit, { unit: activityUnit, tagGroups }),
     }))
     .filter((x) => x.value !== null) as { date: ISODate; value: number }[];
 

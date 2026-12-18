@@ -24,7 +24,8 @@ import Animated, {
   SharedValue,
 } from "react-native-reanimated";
 import { renderLongFormValue } from "../Model/Unit";
-import TagSelector from "../Components/TagSelector";
+import TagGroupSelector from "../Components/TagGroupSelector";
+import { allTags } from "../Model/Tags";
 import SkiaChart, { xToCanvas, yToCanvas, Viewport } from "../Components/Chart/SkiaChart";
 import { SystemBars } from "../Components/SystemBars";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
@@ -153,10 +154,6 @@ const BleScaleInputInner: React.FC<BleScaleInputInnerProps> = ({
   // pastDataPoints = pastDataPoints.slice(0, 55);
 
   const [inputTags, setInputTags] = useState<string[]>([]);
-
-  const toggleInputTag = (tag: string) => {
-    setInputTags(inputTags.includes(tag) ? inputTags.filter((t: string) => t !== tag) : [...inputTags, tag]);
-  };
 
   const weightInLb = (activity.unit.values[0] as any).unit?.unit === "lb";
   const minPullWeight = activity.special?.minWeight ?? NaN;
@@ -549,11 +546,12 @@ const BleScaleInputInner: React.FC<BleScaleInputInnerProps> = ({
       </View>
 
       <View style={{ paddingTop: 8, paddingBottom: 4 }}>
-        <TagSelector
+        <TagGroupSelector
+          mode="single"
           justifyContent="center"
-          activity={activity}
-          inputTags={inputTags}
-          toggleInputTag={toggleInputTag}
+          groups={activity.tagGroups}
+          selected={inputTags}
+          onChange={setInputTags}
           palette={palette}
           theme={theme}
         />
@@ -595,7 +593,7 @@ const BleScaleInputInner: React.FC<BleScaleInputInnerProps> = ({
       keyExtractor={(item, _) => (item.dataPoint === null ? "new" : item.dataPoint.uuid)}
       renderItem={({ item, index }) => {
         if (item.dataPoint === null) {
-          const tags = activity.tags.filter((t: Tag) => inputTags.includes(t.name));
+          const tags = allTags(activity.tagGroups).filter((t: Tag) => inputTags.includes(t.name));
           return (
             <Animated.View entering={FadeIn}>
               <DataPointCardMultiContainer

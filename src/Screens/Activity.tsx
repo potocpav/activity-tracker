@@ -5,6 +5,8 @@ import useStore from "../Model/Store";
 import { DataPoint, ActivityType, Tag, State, dayToISO } from "../Model/StoreTypes";
 import * as D from "../Model/Date";
 import ActivitySummary from "./ActivitySummary";
+import { allTags } from "../Model/Tags";
+import type { Reveal } from "../Components/FilterActions";
 import { File, Paths, EncodingType } from "expo-file-system";
 import * as Sharing from "expo-sharing";
 import { useAppTheme } from "../Model/Theme";
@@ -21,11 +23,11 @@ type ActivityProps = {
 };
 
 const Activity: React.FC<ActivityProps> = ({ navigation, route }) => {
-  const { activityUuid } = route.params;
+  const { activityUuid, reveal } = route.params;
   const activity: ActivityType = useStore((state: State) => state.activities[activityUuid]);
 
   return activity ? (
-    <ActivityInner activity={activity} activityUuid={activityUuid} navigation={navigation} />
+    <ActivityInner activity={activity} activityUuid={activityUuid} navigation={navigation} reveal={reveal} />
   ) : (
     <Text></Text>
   );
@@ -53,11 +55,12 @@ const renderCsv = (data: (string | number | null)[][]) => {
     .join("\r\n");
 };
 
-const ActivityInner: React.FC<{ activity: ActivityType; activityUuid: string; navigation: any }> = ({
-  activity,
-  activityUuid,
-  navigation,
-}) => {
+const ActivityInner: React.FC<{
+  activity: ActivityType;
+  activityUuid: string;
+  navigation: any;
+  reveal: Reveal | undefined;
+}> = ({ activity, activityUuid, navigation, reveal }) => {
   const theme = useAppTheme(activity.color);
   const [menuVisible, setMenuVisible] = React.useState(false);
   const duplicateActivity = useStore((state: any) => state.duplicateActivity);
@@ -101,7 +104,7 @@ const ActivityInner: React.FC<{ activity: ActivityType; activityUuid: string; na
           return activity.unit.values.map((u) => u.name);
       }
     })();
-    const tagNames = activity.tags.map((t: Tag) => t.name);
+    const tagNames = allTags(activity.tagGroups).map((t: Tag) => t.name);
     const headerRow = ["Date", ...valueNames, ...tagNames];
     const dataRows = activity.dataPoints.map((dp: DataPoint) => {
       const values = (() => {
@@ -117,7 +120,7 @@ const ActivityInner: React.FC<{ activity: ActivityType; activityUuid: string; na
         }
       })();
       const tags = (() => {
-        return activity.tags.map((t: Tag) => ((dp.tags ?? []).includes(t.name) ? 1 : null));
+        return allTags(activity.tagGroups).map((t: Tag) => ((dp.tags ?? []).includes(t.name) ? 1 : null));
       })();
       return [dp.date, ...values, ...tags];
     });
@@ -231,7 +234,12 @@ const ActivityInner: React.FC<{ activity: ActivityType; activityUuid: string; na
         </Menu>
       </View>
       {activity.dataPoints.length === 0 && <Hint hint="add_data_point" />}
-      <ActivitySummary activityUuid={activityUuid} navigation={navigation} />
+      <ActivitySummary
+        activityUuid={activityUuid}
+        navigation={navigation}
+        reveal={reveal}
+        onRevealed={() => navigation.setParams({ reveal: undefined })}
+      />
     </View>
   );
 };

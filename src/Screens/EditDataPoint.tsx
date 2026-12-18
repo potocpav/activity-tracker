@@ -23,7 +23,8 @@ import { numberToString, stringToNumber, renderUnit } from "../Model/Unit";
 import { ValueEditor } from "../Components/UnitView";
 import InputWrapper, { InputWrapperRef } from "../Components/InputWrapper";
 import Hint from "../Components/Hint";
-import TagSelector from "../Components/TagSelector";
+import TagGroupSelector from "../Components/TagGroupSelector";
+import { fitTagsToGroups } from "../Model/Tags";
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import * as Crypto from "expo-crypto";
 import { useToday } from "../Model/useToday";
@@ -82,7 +83,8 @@ const EditDataPoint: FC<EditDataPointProps> = ({ navigation, route }) => {
   });
   const [inputNote, setInputNote] = useState<string>(restored?.note ?? note ?? "");
   const [inputTags, setInputTags] = useState<string[]>(
-    restored?.tags.filter((t) => activity.tags.some((tag) => tag.name === t)) ?? tags ?? [],
+    // Fitted to the groups: a draft may name a deleted tag, and a multi-point edit may start from a conflict
+    () => fitTagsToGroups(restored?.tags ?? tags ?? [], activity.tagGroups),
   );
 
   const dateInputRef = useRef<InputWrapperRef>(undefined);
@@ -193,10 +195,6 @@ const EditDataPoint: FC<EditDataPointProps> = ({ navigation, route }) => {
       ToastAndroid.show("Restored unsaved changes", ToastAndroid.SHORT);
     }
   }, []);
-
-  const toggleInputTag = (tag: string) => {
-    setInputTags(inputTags.includes(tag) ? inputTags.filter((t: string) => t !== tag) : [...inputTags, tag]);
-  };
 
   const deleteDataPointWrapper = () => {
     deleteActivityDataPointsByUuid(
@@ -409,16 +407,16 @@ const EditDataPoint: FC<EditDataPointProps> = ({ navigation, route }) => {
             />
           </InputWrapper>
 
-          {activity.tags.length > 0 && (
+          {activity.tagGroups.length > 0 && (
             <View style={{ gap: 5 }}>
               <Text style={{ color: theme.onSurfaceVariant, fontSize: 16 }}>Tags:</Text>
-              <TagSelector
-                activity={activity}
-                inputTags={inputTags}
-                toggleInputTag={toggleInputTag}
+              <TagGroupSelector
+                mode="single"
+                groups={activity.tagGroups}
+                selected={inputTags}
+                onChange={setInputTags}
                 palette={palette}
                 theme={theme}
-                justifyContent="flex-start"
               />
             </View>
           )}

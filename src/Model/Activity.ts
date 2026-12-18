@@ -3,7 +3,6 @@ import {
   DataPoint,
   ISODate,
   dayFromISO,
-  TagFilter,
   StatValue,
   Stat,
   ActivityType,
@@ -11,9 +10,9 @@ import {
   BinnableSize,
   DataFilter,
   DataSort,
-  ValueConstraint,
 } from "./StoreTypes";
 import * as D from "./Date";
+import { dataPointValue, extractValue, FilterContext, matchesPointFilter } from "./Filter";
 import { renderLongFormNumber, renderLongFormValue } from "./Unit";
 import { NativeModules } from "react-native";
 
@@ -164,45 +163,6 @@ export const statPeriodCmp = (dp: DataPoint, interval: DayInterval | null) => {
   return D.compare(day, interval.lo) >= 0 && D.compare(day, interval.hi) <= 0 ? 0 : D.compare(day, interval.lo);
 };
 
-/** Whether a data point carries every required tag and none of the excluded ones */
-export const matchesTagFilters = (dataPoint: DataPoint, tagFilters: TagFilter[]): boolean => {
-  const tags = dataPoint.tags ?? [];
-  return tagFilters.every((t) => (t.state === "yes" ? tags.includes(t.name) : !tags.includes(t.name)));
-};
-
-/**
- * One of a data point's values, or null when the point does not carry it. Unlike
- * `extractValue` this never stands in a 1 for a valueless activity: it answers what the
- * point holds, which is what a bound or an ordering can be applied to.
- */
-export const dataPointValue = (dataPoint: DataPoint, subUnit: string | null): number | null => {
-  const value = subUnit === null ? dataPoint.value : (dataPoint.value as Record<string, number> | undefined)?.[subUnit];
-  return typeof value === "number" ? value : null;
-};
-
-export const extractValue = (
-  dataPoint: DataPoint,
-  tagFiters: TagFilter[],
-  subUnitName: string | null,
-): number | null => {
-  if (matchesTagFilters(dataPoint, tagFiters)) {
-    // A valueless activity counts each point as a 1, which is what the stats sum over
-    return subUnitName !== null ? dataPointValue(dataPoint, subUnitName) : ((dataPoint.value as number) ?? 1);
-  } else {
-    return null;
-  }
-};
-
-const matchesValueConstraints = (dataPoint: DataPoint, constraints: ValueConstraint[]): boolean =>
-  constraints.every((c) => {
-    const value = dataPointValue(dataPoint, c.subUnit);
-    // A point that does not carry the constrained value cannot satisfy a bound on it
-    if (value === null) {
-      return c.min === null && c.max === null;
-    }
-    return (c.min === null || value >= c.min) && (c.max === null || value <= c.max);
-  });
-
 /**
  * Orders the listed points, in place. Points are stored ascending by day, so ordering by
  * date only has to keep or reverse that; ordering by value puts the points that do not
@@ -238,6 +198,7 @@ const sortDataPoints = (dataPoints: [DataPoint, number][], sort: DataSort): [Dat
  */
 export const filterDataPoints = (
   dataPoints: DataPoint[],
+  context: FilterContext,
   filter: DataFilter,
   today: D.Day,
   weekStart: WeekStart,
@@ -252,11 +213,7 @@ export const filterDataPoints = (
   const listed: [DataPoint, number][] = [];
   for (let i = from; i < to; i++) {
     const dataPoint = dataPoints[i];
-    if (
-      matchesTagFilters(dataPoint, filter.tagFilters) &&
-      (!filter.onlyWithNote || (dataPoint.note ?? "") !== "") &&
-      matchesValueConstraints(dataPoint, filter.valueConstraints)
-    ) {
+    if (matchesPointFilter(dataPoint, filter, context)) {
       listed.push([dataPoint, i]);
     }
   }
@@ -265,12 +222,12 @@ export const filterDataPoints = (
 
 export const calcStatValue = (stat: Stat, activity: ActivityType, weekStart: WeekStart) => {
   const today = D.today();
-  const interval = statPeriodInterval(stat.period, today, dataExtent(activity.dataPoints, today), weekStart);
+  const interval = statPeriodInterval(stat.filter.period, today, dataExtent(activity.dataPoints, today), weekStart);
   const periodSlice = findZeroSlice(activity.dataPoints, (dp: DataPoint) => statPeriodCmp(dp, interval));
 
   const filteredValues: any[] = activity.dataPoints
     .slice(...periodSlice)
-    .map((dp: DataPoint) => [dp.date, extractValue(dp, stat.tagFilters, stat.subUnit)])
+    .map((dp: DataPoint) => [dp.date, extractValue(dp, stat.filter, stat.subUnit, activity)])
     .filter((v: any) => v[1] !== null);
   return extractStatValue(filteredValues, stat.value, dayIntervalLength(interval));
 };

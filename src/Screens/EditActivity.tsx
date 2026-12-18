@@ -5,7 +5,9 @@ import {
   ActivityType,
   NewActivity,
   SetTag,
+  SetTagGroup,
   Tag,
+  TagGroup,
   SubUnit,
   Unit,
   WeightUnit,
@@ -17,7 +19,6 @@ import SegmentedButtons from "../Components/SegmentedButtons";
 import { stringToNumber } from "../Model/Unit";
 import useStore from "../Model/Store";
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
-import DraggableFlatList from "react-native-draggable-flatlist";
 import ColorPicker from "../Components/ColorPicker";
 import TagDialog from "../Components/TagDialog";
 import { useAppTheme, useThemePalette, Theme } from "../Model/Theme";
@@ -31,6 +32,115 @@ import { CheckButton, DeleteButton, ButtonRow, Button, ColorButton, PlusIcon, Sw
 import * as Crypto from "expo-crypto";
 import { withActivityLock } from "../Components/LockedActivity";
 import Hint from "../Components/Hint";
+import DraggableItem, { DragState } from "../Components/DraggableItem";
+import TagGroupsSaveDialog from "../Components/TagGroupsSaveDialog";
+import { applyTagGroups, conflictFilter, TagConflict, TagGroupsChange } from "../Model/Tags";
+import { emptyPointFilter } from "../Model/Filter";
+import { useSharedValue } from "react-native-reanimated";
+import { GestureDetector, Pressable as GesturePressable } from "react-native-gesture-handler";
+
+/** A tag group as edited here; `key` identifies a group that has no uuid yet */
+type EditedGroup = SetTagGroup & { key: string };
+
+const editedGroups = (groups: TagGroup[]): EditedGroup[] =>
+  groups.map((group) => ({
+    key: group.uuid,
+    uuid: group.uuid,
+    tags: group.tags.map((t: Tag) => ({ oldTagName: t.name, name: t.name, color: t.color })),
+  }));
+
+const GROUP_ROW_HEIGHT = 44;
+
+/** One group's tags as joined segments, reordered by long-pressing and dragging a tag */
+const TagRow = ({
+  tags,
+  onPressTag,
+  onAddTag,
+  onReorder,
+  palette,
+  theme,
+}: {
+  tags: SetTag[];
+  onPressTag: (tag: SetTag) => void;
+  // The trailing "+" segment, which adds a tag to the group
+  onAddTag: () => void;
+  onReorder: (tags: SetTag[]) => void;
+  palette: string[];
+  theme: Theme;
+}) => {
+  const dragState = useSharedValue<DragState | null>(null);
+  const sizes = useSharedValue<number[]>([]);
+  React.useLayoutEffect(() => {
+    dragState.set(null);
+  }, [tags, dragState]);
+  const tagKey = (tag: SetTag) => tag.oldTagName ?? `new:${tag.name}`;
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flex: 1 }}>
+      <View style={{ flexDirection: "row", alignItems: "center" }}>
+        {tags.map((tag, index) => (
+          <DraggableItem
+            key={tagKey(tag)}
+            horizontal
+            sizes={sizes}
+            dragState={dragState}
+            index={index}
+            itemKey={tagKey(tag)}
+            onMove={(from: number, to: number) => {
+              const reordered = [...tags];
+              const [moved] = reordered.splice(from, 1);
+              reordered.splice(to, 0, moved);
+              onReorder(reordered);
+            }}
+            numberOfItems={tags.length}
+          >
+            {(dragGesture) => (
+              <GesturePressable
+                simultaneousWith={dragGesture}
+                onPress={() => onPressTag(tag)}
+                // A long press starts a drag; handling it here keeps the release from counting as a press
+                onLongPress={() => {}}
+                delayLongPress={300}
+                android_ripple={{ foreground: true, color: theme.elevation3 }}
+                style={{
+                  paddingHorizontal: 16,
+                  paddingVertical: 6,
+                  overflow: "hidden",
+                  backgroundColor: palette[tag.color],
+                  borderTopLeftRadius: index === 0 ? 8 : 0,
+                  borderBottomLeftRadius: index === 0 ? 8 : 0,
+                  borderLeftWidth: index === 0 ? 0 : 1,
+                  borderLeftColor: theme.surface,
+                }}
+              >
+                <Text
+                  style={{ fontSize: 14, lineHeight: 20, fontWeight: "500", letterSpacing: 0.1, color: theme.surface }}
+                >
+                  {tag.name}
+                </Text>
+              </GesturePressable>
+            )}
+          </DraggableItem>
+        ))}
+        <Pressable
+          onPress={onAddTag}
+          android_ripple={{ foreground: true, color: theme.elevation3 }}
+          style={{
+            paddingHorizontal: 14,
+            paddingVertical: 5,
+            overflow: "hidden",
+            borderWidth: 1,
+            borderLeftWidth: 0,
+            borderColor: theme.outline,
+            borderTopRightRadius: 8,
+            borderBottomRightRadius: 8,
+          }}
+        >
+          <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: "500", color: theme.onSurfaceVariant }}>+</Text>
+        </Pressable>
+      </View>
+    </ScrollView>
+  );
+};
 
 type SpecialType = "ble_scale" | null;
 
@@ -57,7 +167,8 @@ const EditActivity: FC<EditActivityProps> = ({ navigation, route }) => {
   const palette = useThemePalette();
   const updateActivity = useStore((state: any) => state.updateActivity);
   const createActivity = useStore((state: any) => state.createActivity);
-  const setTags = useStore((state: any) => state.setTags);
+  const setTagGroups = useStore((state: any) => state.setTagGroups);
+  const setActivityDataFilter = useStore((state: any) => state.setActivityDataFilter);
   const setUnit = useStore((state: any) => state.setUnit);
 
   const [showErrors, setShowErrors] = useState(false);
@@ -198,9 +309,18 @@ const EditActivity: FC<EditActivityProps> = ({ navigation, route }) => {
   };
 
   const [tagDialogVisible, setTagDialogVisible] = useState(false);
-  const [tagState, setTagState] = useState<SetTag[]>(
-    activity?.tags.map((t: Tag) => ({ oldTagName: t.name, ...t })) ?? [],
-  );
+  const [groupState, setGroupStateRaw] = useState<EditedGroup[]>(() => editedGroups(activity?.tagGroups ?? []));
+  // A group left without tags is gone
+  const setGroupState = (groups: EditedGroup[]) => setGroupStateRaw(groups.filter((g) => g.tags.length > 0));
+  const tagState = groupState.flatMap((group) => group.tags);
+  const groupDragState = useSharedValue<DragState | null>(null);
+  React.useLayoutEffect(() => {
+    groupDragState.set(null);
+  }, [groupState, groupDragState]);
+  // The group the dialog's tag goes to: an index into `groupState`, or -1 for a new group
+  const [tagDialogGroup, setTagDialogGroup] = useState(-1);
+  // What saving would do to the points and filters, while the save dialog asks
+  const [pendingTagChange, setPendingTagChange] = useState<TagGroupsChange | null>(null);
   const [tagDialogName, setTagDialogName] = useState("");
   const [tagDialogNameInput, setTagDialogNameInput] = useState("");
   const tagDialogNameInputRef = useRef<InputWrapperRef>(undefined);
@@ -281,7 +401,7 @@ const EditActivity: FC<EditActivityProps> = ({ navigation, route }) => {
         unit: newUnit,
         color: selectedColor,
         dataPoints: [],
-        tags: [],
+        tagGroups: [],
         stats: defaultStats(newUnit),
         calendars: [defaultCalendar(newUnit)],
         graphs: specialType === "ble_scale" ? defaultBleScaleGraphs(newUnit) : defaultGraphs(newUnit),
@@ -306,7 +426,7 @@ const EditActivity: FC<EditActivityProps> = ({ navigation, route }) => {
       savedUuid = activity.uuid;
     }
 
-    setTags(savedUuid, tagState);
+    setTagGroups(savedUuid, groupState);
     let unitMap;
     switch (newUnit.type) {
       case "none":
@@ -366,6 +486,23 @@ const EditActivity: FC<EditActivityProps> = ({ navigation, route }) => {
       return;
     }
 
+    // Merged groups may leave points with two tags of a group, and change what filters mean
+    const tagChange =
+      activity === null
+        ? null
+        : applyTagGroups(activity, groupState, { newUuid: Crypto.randomUUID, now: () => new Date().toISOString() });
+    if (activity !== null && tagChange === null) {
+      console.error("Tag names must be unique");
+      return;
+    }
+    if (tagChange !== null && (tagChange.conflicts.length > 0 || tagChange.clearedFilters.length > 0)) {
+      setPendingTagChange(tagChange);
+      return;
+    }
+    checkDataLossAndSave();
+  };
+
+  const checkDataLossAndSave = () => {
     let dataLossAlert = (callback: () => void) => {
       Alert.alert("Warning", "Some numerical data may be lost.\n\nConsider backing up your data.", [
         { text: "Cancel", style: "cancel" },
@@ -438,7 +575,7 @@ const EditActivity: FC<EditActivityProps> = ({ navigation, route }) => {
     activityDescriptionInput,
     singleUnitInput,
     selectedColor,
-    tagState,
+    groupState,
     multiUnitInput,
     unitMode,
     specialType,
@@ -457,21 +594,26 @@ const EditActivity: FC<EditActivityProps> = ({ navigation, route }) => {
       return;
     }
 
+    const withoutTag = groupState.map((g) => ({ ...g, tags: g.tags.filter((t: SetTag) => t.name !== tagDialogName) }));
     if (action === "delete") {
-      if (tagDialogName === "") {
-        // nothing to do, deleted only a temporary tag
-      } else {
-        setTagState(tagState.filter((t: SetTag) => t.name !== tagDialogName));
-      }
+      // A new tag (no name yet) was never added
+      setGroupState(withoutTag);
     } else if (action === "update") {
-      if (tagDialogName === "") {
-        setTagState([...tagState, { oldTagName: null, name: tagDialogNameInput, color: tagDialogColorInput }]);
-      } else {
-        setTagState(
-          tagState.map((t: SetTag) =>
-            t.name === tagDialogName ? { ...t, name: tagDialogNameInput, color: tagDialogColorInput } : t,
-          ),
+      const old = tagState.find((t: SetTag) => t.name === tagDialogName);
+      const tag: SetTag = { oldTagName: old?.oldTagName ?? null, name: tagDialogNameInput, color: tagDialogColorInput };
+      const currentGroup = groupState.findIndex((g) => g.tags.some((t: SetTag) => t.name === tagDialogName));
+      const alone = currentGroup !== -1 && groupState[currentGroup].tags.length === 1;
+      if (old !== undefined && (currentGroup === tagDialogGroup || (alone && tagDialogGroup === -1))) {
+        // Stays in place
+        setGroupState(
+          groupState.map((g) => ({ ...g, tags: g.tags.map((t: SetTag) => (t.name === tagDialogName ? tag : t)) })),
         );
+      } else if (tagDialogGroup === -1) {
+        const key = Crypto.randomUUID();
+        setGroupState([...withoutTag, { key, uuid: null, tags: [tag] }]);
+      } else {
+        // Moved, or new: last in the chosen group
+        setGroupState(withoutTag.map((g, i) => (i === tagDialogGroup ? { ...g, tags: [...g.tags, tag] } : g)));
       }
     }
     setTagDialogVisible(false);
@@ -655,36 +797,60 @@ const EditActivity: FC<EditActivityProps> = ({ navigation, route }) => {
 
             <View>
               <Text style={styles.header}>Tags:</Text>
-              <DraggableFlatList
-                data={tagState}
-                horizontal={true}
-                keyExtractor={(item: SetTag) => item.name}
-                renderItem={({ item, drag, isActive }: { item: SetTag; drag: () => void; isActive: boolean }) => (
-                  <Pressable
-                    onPress={() => {
-                      setTagDialogVisible(true);
-                      setTagDialogName(item.name);
-                      setTagDialogNameInput(item.name);
-                      setTagDialogColorInput(item.color);
-                    }}
-                    onLongPress={drag}
-                    android_ripple={{ foreground: true, color: theme.elevation3 }}
-                    style={[
-                      styles.chip,
-                      {
-                        backgroundColor: palette[item.color],
-                        opacity: isActive ? 0.7 : 1,
-                      },
-                    ]}
-                  >
-                    <Text style={[styles.chipLabel, { color: theme.surface }]}>{item.name}</Text>
-                  </Pressable>
-                )}
-                onDragEnd={(data) => {
-                  setTagState(data.data);
-                }}
-                contentContainerStyle={{ flexDirection: "row" }}
-              />
+              {groupState.length > 0 && (
+                <Text style={{ color: theme.onSurfaceVariant, fontSize: 12, marginBottom: 6 }}>
+                  Each row is a group. Tags in a group are mutually exclusive.
+                </Text>
+              )}
+              {groupState.map((group, groupIndex) => (
+                <DraggableItem
+                  key={group.key}
+                  handle
+                  dragState={groupDragState}
+                  index={groupIndex}
+                  itemKey={group.key}
+                  onMove={(from: number, to: number) => {
+                    const groups = [...groupState];
+                    const [moved] = groups.splice(from, 1);
+                    groups.splice(to, 0, moved);
+                    setGroupState(groups);
+                  }}
+                  itemHeight={GROUP_ROW_HEIGHT}
+                  numberOfItems={groupState.length}
+                >
+                  {(dragGesture) => (
+                    <View style={[styles.groupRow, { backgroundColor: theme.surface }]}>
+                      <GestureDetector gesture={dragGesture}>
+                        <View style={styles.groupHandle}>
+                          <MaterialCommunityIcons name="drag" size={22} color={theme.onSurfaceVariant} />
+                        </View>
+                      </GestureDetector>
+                      <TagRow
+                        tags={group.tags}
+                        onPressTag={(tag: SetTag) => {
+                          setTagDialogVisible(true);
+                          setTagDialogName(tag.name);
+                          setTagDialogNameInput(tag.name);
+                          setTagDialogColorInput(tag.color);
+                          setTagDialogGroup(groupIndex);
+                        }}
+                        onAddTag={() => {
+                          setTagDialogVisible(true);
+                          setTagDialogName("");
+                          setTagDialogNameInput("");
+                          setTagDialogColorInput(Math.floor(Math.random() * palette.length));
+                          setTagDialogGroup(groupIndex);
+                        }}
+                        onReorder={(tags: SetTag[]) =>
+                          setGroupState(groupState.map((g) => (g.key === group.key ? { ...g, tags } : g)))
+                        }
+                        palette={palette}
+                        theme={theme}
+                      />
+                    </View>
+                  )}
+                </DraggableItem>
+              ))}
               <View style={{ flexDirection: "row" }}>
                 <Pressable
                   onPress={() => {
@@ -692,6 +858,7 @@ const EditActivity: FC<EditActivityProps> = ({ navigation, route }) => {
                     setTagDialogName("");
                     setTagDialogNameInput("");
                     setTagDialogColorInput(Math.floor(Math.random() * palette.length));
+                    setTagDialogGroup(-1);
                   }}
                   android_ripple={{ foreground: true, color: theme.elevation3 }}
                   style={[
@@ -700,6 +867,11 @@ const EditActivity: FC<EditActivityProps> = ({ navigation, route }) => {
                       backgroundColor: theme.surface,
                       borderWidth: 1,
                       borderColor: theme.outline,
+                      // The size of the groups' own "+", and the rows' gap above (a row is
+                      // 44 high around a 32 high segment)
+                      paddingHorizontal: 14,
+                      paddingVertical: 5,
+                      marginTop: groupState.length > 0 ? 6 : 0,
                     },
                   ]}
                 >
@@ -805,7 +977,33 @@ const EditActivity: FC<EditActivityProps> = ({ navigation, route }) => {
         onChangeColor={setTagDialogColorInput}
         onDelete={() => onUpdateTag("delete")}
         onUpdate={() => onUpdateTag("update")}
+        groupLabels={groupState.map((g) => g.tags.map((t: SetTag) => t.name).join(" | "))}
+        group={tagDialogGroup}
+        onChangeGroup={setTagDialogGroup}
         palette={palette}
+        theme={theme}
+      />
+      <TagGroupsSaveDialog
+        visible={pendingTagChange !== null}
+        conflicts={pendingTagChange?.conflicts ?? []}
+        clearedFilters={pendingTagChange?.clearedFilters ?? []}
+        onShow={(conflict: TagConflict) => {
+          if (activity === null) return;
+          setPendingTagChange(null);
+          // The points as they are saved now, with these tags still in separate groups
+          setActivityDataFilter(activity.uuid, {
+            ...activity.dataFilter,
+            ...emptyPointFilter(),
+            tagFilters: conflictFilter(conflict.tags, activity.tagGroups),
+            period: "all_time",
+          });
+          navigation.navigate("ActivityData", { activityUuid: activity.uuid });
+        }}
+        onCancel={() => setPendingTagChange(null)}
+        onSave={() => {
+          setPendingTagChange(null);
+          checkDataLossAndSave();
+        }}
         theme={theme}
       />
       {/* Color picker dialog */}
@@ -833,6 +1031,16 @@ const getStyles = (theme: Theme) =>
       marginRight: 8,
       marginBottom: 8,
       overflow: "hidden",
+    },
+    groupRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      height: GROUP_ROW_HEIGHT,
+    },
+    groupHandle: {
+      height: GROUP_ROW_HEIGHT,
+      justifyContent: "center",
+      paddingRight: 6,
     },
     chipLabel: {
       fontSize: 14,

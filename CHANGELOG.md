@@ -1,22 +1,21 @@
-
 # Planned features
 
 - [x] Improve multiple acitivity screens
   - [x] Remove wing tabs when no activities exist
   - [x] Navigate to the new tab on Loop Habits import
+- [x] Data list filtering and sorting
+  - [x] Re-use the same filtering and sorting for stats, with relevant limitations
+  - [x] Re-use the same filtering and sorting for graphs, with relevant limitations
+  - [x] Re-use the same filtering and sorting for calendars, with relevant limitations
+  - [x] Fix greater-equal constraint not working properly. Some equal values are not displayed.
 - [ ] Handle large number of data points
   - [x] Bulk selection
   - [ ] Bulk editing
   - [ ] Bulk deletion
-- [x] Data list filtering and sorting
-  - [ ] Re-use the same filtering and sorting for stats, with relevant limitations
-  - [ ] Re-use the same filtering and sorting for graphs, with relevant limitations
-  - [ ] Re-use the same filtering and sorting for calendars, with relevant limitations
-  - [ ] Fix greater-equal constraint not working properly. Some equal values are not displayed.
-- [ ] Tag groups to support mutually exclusive tags. 
+- [x] Tag groups to support mutually exclusive tags.
   - [ ] Drag-drop across multiple tab rows.
-  - [ ] Drag-drop the tag rows themeslves.
-  - [ ] Merge tag row buttons visually
+  - [x] Drag-drop the tag rows themeslves.
+  - [x] Merge tag row buttons visually
   - [ ] Tag colors in calendar/graph option
 - [ ] Persistent timers as notifications
   - [ ] Show running timers on activity screen
@@ -37,15 +36,43 @@
 
 ## 4.0.0 (In Progress)
 
+#### Tabs
+
 - Show activity tabs in a strip under the header; tap or swipe to switch tabs
 - Add, rename, reorder and delete tabs in the new Tabs screen
 - Move selected activities to another tab or a new one, or delete them together
+
+#### Backup
+
 - Replace Data Import with Restore from Backup: choose which activities and settings to restore, and whether to keep activities the backup doesn't have
 - Add an "Export locked activities" setting
 - Keep the identifiers of tabs, activities, data points and tags in exports, to allow merging exports in the future
 - Record deleted items, to allow merging exports in the future
+
+#### Filtering
+
+- Filter graphs, calendars and stats like the data list: by tags, value bounds and notes. The filter is shown under each graph and calendar, and at the top of the data list
+- Add a stat, calendar or graph from any filter, or show the data a graph's, calendar's or stat's filter matches
 - Show the number of shown and total points on the data screen, and color the filter icon when filtering is active
+- Keep value filters when a sub-unit is renamed, and drop only those a unit change makes meaningless
+
+#### Tag groups
+
+- Put tags in groups, of which a point carries at most one tag each. Existing tags start in groups of their own
+- Pick tags group by group, as rows of segmented buttons, when editing a point, on the BLE scale screen, and in filters
+- Filter by any set of a group's tags, or by points without a tag of the group
+- Saving merged groups lists the points with two tags of a group, which keep the leftmost, and can show them in the data list
+
+#### Data points
+
 - Step the data point date with arrows, and show the day's name
+
+#### Bug fixes
+
+- Fix renaming a tag leaving the data list filtering on the old name
+- Fix value filters leaving out points that show as the bound, such as a grade stored as 7.999 shown as 8
+- Fix V-scale values just below a half grade showing the grade below, such as 1.4 as V0/V1 instead of V1/V2
+- Fix fractional seconds showing a second too many, such as 0.74 s as 0:01.74
 
 ### 3.8.4 (2026-12-16)
 
@@ -105,7 +132,7 @@
 - Add French and Font slash grades
 - Multiline data point notes
 - Add "This Quarter" time period to statistics
-- Fix a bug in "Daily %" calculations 
+- Fix a bug in "Daily %" calculations
 - Fix a bug with the last month of the year being excluded from statistics
 
 ### 3.3.1 (2025-11-30)
@@ -116,7 +143,7 @@
 ### 3.3.0 (2025-10-23)
 
 - Activity tabs
-- New data point list design 
+- New data point list design
 - Swipe to delete data points
 - Polish Bluetooth integration with Tindeq Progressor
 - Allow duplicate activity names

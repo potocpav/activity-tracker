@@ -2,7 +2,8 @@ import React, { useState } from "react";
 import { StyleSheet, Text, View, ToastAndroid } from "react-native";
 import useStore from "../../Model/Store";
 import { ActivityType, StatValue, State } from "../../Model/StoreTypes";
-import TagMenu from "../TagMenu";
+import { FilterButton, FilterLabel } from "../FilterLabel";
+import { isPointFilterActive } from "../../Model/Filter";
 import Calendar from "../Calendar";
 import ValueMenu from "../ValueMenu";
 import SubUnitMenu from "../SubUnitMenu";
@@ -28,7 +29,6 @@ const ActivityCalendar = ({ navigation, activityUuid, calendarIndex }: ActivityC
   const dismissHint = useStore((state: any) => state.dismissHint);
   const styles = getStyles(theme);
 
-  const [tagsMenuVisible, setTagsMenuVisible] = useState(false);
   const [valueMenuVisible, setValueMenuVisible] = useState(false);
   const [subUnitMenuVisible, setSubUnitMenuVisible] = useState(false);
 
@@ -57,23 +57,19 @@ const ActivityCalendar = ({ navigation, activityUuid, calendarIndex }: ActivityC
         {calendarIndex === 0 && activity.dataPoints.length > 20 && <Hint hint="rename_calendar" />}
         <Calendar navigation={navigation} activityUuid={activityUuid} calendarIndex={calendarIndex} />
       </View>
+      <FilterLabel activity={activity} filter={calendar.filter} theme={theme} />
       {calendarIndex === 0 && activity.dataPoints.length > 0 && <Hint hint="calendar_introduction" />}
       {calendarIndex === 0 && activity.unit.type === "none" && activity.dataPoints.length > 10 && (
         <Hint hint="quick_check_daily_activity" />
       )}
       <View style={{ flexDirection: "row", justifyContent: "center", alignItems: "center" }}>
-        {activity.tags.length > 0 && (
-          <TagMenu
-            tags={calendar.tagFilters}
-            activity={activity}
-            onChange={(tags) => {
-              setActivityCalendar(activityUuid, calendarIndex, { ...calendar, tagFilters: tags });
-            }}
-            menuVisible={tagsMenuVisible}
-            setMenuVisible={setTagsMenuVisible}
-            activityTags={activity.tags}
-          />
-        )}
+        <FilterButton
+          active={isPointFilterActive(calendar.filter)}
+          theme={theme}
+          onPress={() =>
+            navigation.navigate("EditFilter", { activityUuid, target: { type: "calendar", index: calendarIndex } })
+          }
+        />
         {/* SubUnit menu */}
         <SubUnitMenu
           subUnitNames={subUnitNames}

@@ -1,5 +1,6 @@
 import React, { useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
+import DropdownMenu from "./DropdownMenu";
 import ColorPicker from "./ColorPicker";
 import SmallDialog from "./SmallDialog";
 import InputWrapper, { InputWrapperRef } from "./InputWrapper";
@@ -20,6 +21,10 @@ interface TagDialogProps {
   onChangeColor: (colorIx: number) => void;
   onDelete: () => void;
   onUpdate: () => void;
+  // The group picker: a label per group, the chosen one's index, or -1 for a new group
+  groupLabels: string[];
+  group: number;
+  onChangeGroup: (group: number) => void;
   palette: string[];
   theme: any;
 }
@@ -35,10 +40,14 @@ const TagDialog: React.FC<TagDialogProps> = ({
   onChangeColor,
   onDelete,
   onUpdate,
+  groupLabels,
+  group,
+  onChangeGroup,
   palette,
   theme,
 }) => {
   const [colorPickerVisible, setColorPickerVisible] = useState(false);
+  const [groupMenuVisible, setGroupMenuVisible] = useState(false);
 
   return (
     <SmallDialog visible={visible} onDismiss={onDismiss} theme={theme}>
@@ -53,6 +62,20 @@ const TagDialog: React.FC<TagDialogProps> = ({
           <ColorButton color={color} onPress={() => setColorPickerVisible(true)} />
         </View>
       </InputWrapper>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingTop: 12 }}>
+        <Text style={{ color: theme.onSurfaceVariant }}>Group:</Text>
+        <DropdownMenu
+          options={[...groupLabels.map((label, i) => ({ key: String(i), label })), { key: "-1", label: "New group" }]}
+          selectedKey={String(group)}
+          onSelect={(key) => {
+            onChangeGroup(Number(key));
+            setGroupMenuVisible(false);
+          }}
+          visible={groupMenuVisible}
+          setVisible={setGroupMenuVisible}
+          theme={theme}
+        />
+      </View>
       <ColorPicker
         visible={colorPickerVisible}
         palette={palette}

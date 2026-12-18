@@ -2,6 +2,8 @@ import { GraphProps, HintType, allHints, ISODate, dayToISO, defaultDataFilter } 
 import { day, fromISODate } from "./Date";
 import { newUuid } from "./Uuid";
 import { normalizeLegacyState } from "./Normalize";
+import { migrateActivityFilters } from "./Filter";
+import { migrateTagGroups } from "./Tags";
 
 /**
  * Gives a uuid to every tab, activity and data point that lacks one, in place. Works on
@@ -19,7 +21,7 @@ const fillMissingUuidsLegacy = (persisted: any) => {
   });
 };
 
-export const version = 41;
+export const version = 43;
 
 export const migrate = (persisted: any, version: number) => {
   if (version < 6) {
@@ -226,6 +228,18 @@ export const migrate = (persisted: any, version: number) => {
   if (version < 41) {
     // A hint added after the user's hints were first seeded: activate it for them too
     persisted.activeHints = [...(persisted.activeHints ?? []), "group_tabs"];
+  }
+  if (version < 42) {
+    // Graphs, calendars and stats filter points the way the data list does: by tags, value
+    // bounds and notes. A stat's period becomes part of its filter.
+    Object.values(persisted.activities as Record<string, any>).forEach(migrateActivityFilters);
+  }
+  if (version < 43) {
+    // Tags in groups, of which a point carries at most one tag each. Every tag starts in a
+    // group of its own, so no tag becomes exclusive by itself.
+    Object.values(persisted.activities as Record<string, any>).forEach((activity: any) =>
+      migrateTagGroups(activity, newUuid),
+    );
   }
   return persisted;
 };

@@ -5,19 +5,14 @@ import {
   dayFromISO,
   dayToISO,
   ActivityType,
-  TagFilter,
+  PointFilter,
   SubUnit,
   statValueUnit,
   State,
 } from "../Model/StoreTypes";
-import {
-  findZeroSlice,
-  dayCmp,
-  extractStatValue,
-  extractValue,
-  binStart,
-  FUTURE_HORIZON_DAYS,
-} from "../Model/Activity";
+import { findZeroSlice, dayCmp, extractStatValue, binStart, FUTURE_HORIZON_DAYS } from "../Model/Activity";
+import { extractValue } from "../Model/Filter";
+import { requiredTags } from "../Model/Tags";
 import * as D from "../Model/Date";
 import useStore from "../Model/Store";
 import { useAppTheme, FUTURE_OPACITY } from "../Model/Theme";
@@ -57,7 +52,7 @@ type WeekColumnProps = {
   dayBackground: string;
   subUnit: SubUnit;
   positiveTags: string[];
-  tagFilters: TagFilter[];
+  filter: PointFilter;
 };
 
 const WeekColumnImpl: React.FC<WeekColumnProps> = ({
@@ -71,7 +66,7 @@ const WeekColumnImpl: React.FC<WeekColumnProps> = ({
   dayBackground,
   subUnit,
   positiveTags,
-  tagFilters,
+  filter,
 }) => {
   const weekStart = useStore((state: any) => state.weekStart);
   const unitType = useStore((state: State) => state.activities[activityUuid]?.unit.type);
@@ -105,7 +100,7 @@ const WeekColumnImpl: React.FC<WeekColumnProps> = ({
               if (unitType === "none") {
                 dismissHint("quick_check_daily_activity");
                 if (hasFilteredData) {
-                  deleteActivityDataPointByDate(activityUuid, dayToISO(day), tagFilters);
+                  deleteActivityDataPointByDate(activityUuid, dayToISO(day), filter);
                 } else {
                   updateActivityDataPoint(activityUuid, undefined, {
                     date: dayToISO(day),
@@ -237,7 +232,7 @@ const WeekColumn = React.memo(
     prev.dayBackground === next.dayBackground &&
     prev.subUnit === next.subUnit &&
     prev.positiveTags === next.positiveTags &&
-    prev.tagFilters === next.tagFilters &&
+    prev.filter === next.filter &&
     dayValuesEqual(prev.dayValues, next.dayValues),
 );
 
@@ -274,7 +269,7 @@ const Calendar: React.FC<CalendarComponentProps> = ({ navigation, activityUuid, 
   // the minimum
   const pastWeeks = Math.max(MIN_PAST_WEEKS, thisWeek.value - firstDataWeek.value);
   const weekCount = Math.min(maxWeekCount, futureWeeks + pastWeeks + 1);
-  const positiveTags = calendar.tagFilters.filter((t: TagFilter) => t.state === "yes").map((t: TagFilter) => t.name);
+  const positiveTags = requiredTags(calendar.filter.tagFilters);
 
   let subUnit: SubUnit;
   switch (activity.unit.type) {
@@ -302,7 +297,7 @@ const Calendar: React.FC<CalendarComponentProps> = ({ navigation, activityUuid, 
       let hasNotes = false;
       for (let k = dayStart; k < dayEnd; k++) {
         const dp = activity.dataPoints[k];
-        const v = extractValue(dp, calendar.tagFilters, calendar.subUnit);
+        const v = extractValue(dp, calendar.filter, calendar.subUnit, activity);
         if (v !== null) {
           filtered.push([dp.date, v]);
         }
@@ -348,7 +343,7 @@ const Calendar: React.FC<CalendarComponentProps> = ({ navigation, activityUuid, 
           dayBackground={dayBackground}
           subUnit={subUnit}
           positiveTags={positiveTags}
-          tagFilters={calendar.tagFilters}
+          filter={calendar.filter}
         />
       )}
     />

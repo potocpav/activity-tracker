@@ -14,7 +14,7 @@ import {
   isDataFilterActive,
   isDataSortActive,
 } from "../Model/StoreTypes";
-import { filterDataPoints, formatDate } from "../Model/Activity";
+import { filterDataPoints, formatDate, periodToLabel } from "../Model/Activity";
 import { RenderTags } from "../Components/Tags";
 import { renderLongFormValue } from "../Model/Unit";
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
@@ -23,6 +23,8 @@ import { useAppTheme } from "../Model/Theme";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { SystemBars } from "../Components/SystemBars";
 import EmptyPagePlaceholder from "../Components/EmptyPagePlaceholder";
+import { FilterLabel } from "../Components/FilterLabel";
+import { allTags, requiredTags } from "../Model/Tags";
 import Inset from "../Components/SafeAreaInset";
 import { ButtonRow, DeleteIcon, Button, Divider } from "../Components/Element";
 import { Gesture, GestureDetector, Pressable } from "react-native-gesture-handler";
@@ -284,12 +286,12 @@ export const DataPointCard = ({
   toggleSelection: (uuids: string[]) => void;
   enableSwipeToDelete: boolean;
 }) => {
-  const { dataPoint, activityTags, unit, color } = useStore(
+  const { dataPoint, tagGroups, unit, color } = useStore(
     useShallow((state: State) => {
       const activity = state.activities[activityUuid];
       return {
         dataPoint: activity.dataPoints[i],
-        activityTags: activity.tags,
+        tagGroups: activity.tagGroups,
         unit: activity.unit,
         color: activity.color,
       };
@@ -303,7 +305,7 @@ export const DataPointCard = ({
 
   const tags = dataPoint.tags && (
     <RenderTags
-      tags={activityTags.filter((t: Tag) => (dataPoint.tags ?? []).includes(t.name))}
+      tags={allTags(tagGroups).filter((t: Tag) => (dataPoint.tags ?? []).includes(t.name))}
       theme={theme}
       palette={palette}
     />
@@ -442,10 +444,11 @@ const ActivityData = ({ navigation, route }: ActivityDataProps) => {
   // edited on the `EditFilter` screen. A `day` pins the list to that one day.
   const filter = activity.dataFilter;
   const filterActive = isDataFilterActive(filter, day) || isDataSortActive(filter);
-  const requiredTags = filter.tagFilters.filter((t) => t.state === "yes").map((t) => t.name);
+  const startingTags = requiredTags(filter.tagFilters);
 
   const filteredDataPoints: [DataPoint, number][] = filterDataPoints(
     activity.dataPoints,
+    activity,
     filter,
     today,
     weekStart,
@@ -537,7 +540,7 @@ const ActivityData = ({ navigation, route }: ActivityDataProps) => {
             <DeleteIcon color={theme.onHeader} />
           </Button>
         )}
-        <Button onPress={() => navigation.navigate("EditFilter", { activityUuid, day })}>
+        <Button onPress={() => navigation.navigate("EditFilter", { activityUuid, target: { type: "data", day } })}>
           <MaterialCommunityIcons
             name={filterActive ? "filter" : "filter-outline"}
             size={24}
@@ -549,7 +552,7 @@ const ActivityData = ({ navigation, route }: ActivityDataProps) => {
           onPress={() =>
             navigation.navigate("EditDataPoint", {
               activityUuid,
-              inputData: { type: "new", dataPoint: { date: day ?? dayToISO(today), tags: requiredTags } },
+              inputData: { type: "new", dataPoint: { date: day ?? dayToISO(today), tags: startingTags } },
             })
           }
         >
@@ -589,6 +592,15 @@ const ActivityData = ({ navigation, route }: ActivityDataProps) => {
   return (
     <SafeAreaView style={[styles.container]} edges={["left", "right"]}>
       <SystemBars style={{ statusBar: "light", navigationBar: theme.variant == "light" ? "dark" : "light" }} />
+      {isDataFilterActive(filter, day) && (
+        <FilterLabel
+          activity={activity}
+          filter={filter}
+          theme={theme}
+          // A list pinned to a day doesn't apply the period
+          periodLabel={day === undefined && filter.period !== "all_time" ? periodToLabel(filter.period) : null}
+        />
+      )}
       {sections.length === 0 ? (
         <EmptyPagePlaceholder
           title="No data"

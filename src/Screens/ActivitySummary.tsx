@@ -1,8 +1,9 @@
-import { Fragment } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import React, { Fragment, useEffect, useRef } from "react";
+import { LayoutChangeEvent, ScrollView, StyleSheet, Text, View } from "react-native";
+import type { Reveal } from "../Components/FilterActions";
 import useStore from "../Model/Store";
 import { ActivityType, CalendarProps, GraphProps, Stat, State } from "../Model/StoreTypes";
-import { RenderTags } from "../Components/Tags";
+import { RenderTagGroups } from "../Components/Tags";
 import ActivityGraph from "../Components/Activity/ActivityGraph";
 import ActivityCalendar from "../Components/Activity/ActivityCalendar";
 import StatView from "../Components/StatView";
@@ -12,16 +13,44 @@ import Hint from "../Components/Hint";
 import { Divider } from "../Components/Element";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-const ActivitySummary = ({ navigation, activityUuid }: { navigation: any; activityUuid: string }) => {
+const ActivitySummary = ({
+  navigation,
+  activityUuid,
+  reveal,
+  onRevealed,
+}: {
+  navigation: any;
+  activityUuid: string;
+  // A stat, calendar or graph to scroll to once it is laid out, e.g. one just added
+  reveal?: Reveal;
+  onRevealed?: () => void;
+}) => {
   const activity: ActivityType = useStore((state: State) => state.activities[activityUuid]);
   const dismissHint = useStore((state: any) => state.dismissHint);
   const theme = useAppTheme(activity.color);
   const palette = useThemePalette();
   const styles = getStyles(theme);
 
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  // Scrolls to the revealed item when it reports its position
+  const onItemLayout = (kind: Reveal["kind"], index: number) => (event: LayoutChangeEvent) => {
+    if (reveal !== undefined && reveal.kind === kind && reveal.index === index) {
+      scrollRef.current?.scrollTo({ y: Math.max(0, event.nativeEvent.layout.y - 8), animated: true });
+      onRevealed?.();
+    }
+  };
+
+  // The stats are at the top
+  useEffect(() => {
+    if (reveal?.kind === "stat") {
+      scrollRef.current?.scrollTo({ y: 0, animated: true });
+      onRevealed?.();
+    }
+  }, [reveal]);
+
   return (
     <View style={styles.container}>
-      <ScrollView>
+      <ScrollView ref={scrollRef}>
         <SafeAreaView edges={["left", "right", "bottom"]}>
           <Fragment>
             <View style={styles.header}>
@@ -31,9 +60,9 @@ const ActivitySummary = ({ navigation, activityUuid }: { navigation: any; activi
                 </View>
               )}
 
-              {activity.tags.length > 0 && (
+              {activity.tagGroups.length > 0 && (
                 <View key="activity-tags" style={styles.tagsRow}>
-                  <RenderTags tags={activity.tags} theme={theme} palette={palette} />
+                  <RenderTagGroups groups={activity.tagGroups} theme={theme} palette={palette} />
                 </View>
               )}
             </View>
@@ -67,17 +96,17 @@ const ActivitySummary = ({ navigation, activityUuid }: { navigation: any; activi
 
           <Fragment>
             {activity.calendars.map((_: CalendarProps, index: number) => (
-              <Fragment key={`calendar-${index}`}>
+              <View key={`calendar-${index}`} onLayout={onItemLayout("calendar", index)}>
                 <ActivityCalendar navigation={navigation} activityUuid={activityUuid} calendarIndex={index} />
                 <Divider />
-              </Fragment>
+              </View>
             ))}
 
             {activity.graphs.map((_: GraphProps, index: number) => (
-              <Fragment key={`graph-${index}`}>
-                <ActivityGraph activityUuid={activityUuid} graphIndex={index} />
+              <View key={`graph-${index}`} onLayout={onItemLayout("graph", index)}>
+                <ActivityGraph navigation={navigation} activityUuid={activityUuid} graphIndex={index} />
                 <Divider />
-              </Fragment>
+              </View>
             ))}
           </Fragment>
         </SafeAreaView>

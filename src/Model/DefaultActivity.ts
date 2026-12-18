@@ -1,4 +1,5 @@
-import { CalendarProps, GraphProps, Stat, Unit } from "./StoreTypes";
+import { CalendarProps, GraphProps, PointFilter, Stat, StatFilter, Unit } from "./StoreTypes";
+import { emptyPointFilter } from "./Filter";
 
 const firstSubUnitName = (unit: Unit): string | null => {
   if (unit.type === "none" || unit.type === "single") {
@@ -14,15 +15,13 @@ export const defaultStats = (unit: Unit): Stat[] => {
         label: "Count",
         value: "n_points",
         subUnit: null,
-        period: "all_time",
-        tagFilters: [],
+        filter: { ...emptyPointFilter(), period: "all_time" },
       },
       {
         label: "Last 30 Days",
         value: "daily_mean",
         subUnit: null,
-        period: "last_30_days",
-        tagFilters: [],
+        filter: { ...emptyPointFilter(), period: "last_30_days" },
       },
     ];
   } else {
@@ -31,22 +30,19 @@ export const defaultStats = (unit: Unit): Stat[] => {
         label: "Count",
         value: "n_points",
         subUnit: firstSubUnitName(unit),
-        period: "all_time",
-        tagFilters: [],
+        filter: { ...emptyPointFilter(), period: "all_time" },
       },
       {
         label: "Mean",
         value: "mean",
         subUnit: firstSubUnitName(unit),
-        period: "all_time",
-        tagFilters: [],
+        filter: { ...emptyPointFilter(), period: "all_time" },
       },
       {
         label: "Last",
         value: "last",
         subUnit: firstSubUnitName(unit),
-        period: "last_active_day",
-        tagFilters: [],
+        filter: { ...emptyPointFilter(), period: "last_active_day" },
       },
     ];
   }
@@ -57,7 +53,7 @@ export const defaultCalendar = (unit: Unit): CalendarProps => {
     label: "Calendar",
     value: unit.type === "none" ? "n_points" : "mean",
     subUnit: firstSubUnitName(unit),
-    tagFilters: [],
+    filter: emptyPointFilter(),
   };
 };
 
@@ -67,7 +63,7 @@ export const defaultGraphs = (unit: Unit): GraphProps[] => {
       {
         label: "Graph",
         subUnit: null,
-        tagFilters: [],
+        filter: emptyPointFilter(),
         graphType: "bar-count",
         binSize: "week",
       },
@@ -77,14 +73,14 @@ export const defaultGraphs = (unit: Unit): GraphProps[] => {
       {
         label: "Graph",
         subUnit: firstSubUnitName(unit),
-        tagFilters: [],
+        filter: emptyPointFilter(),
         graphType: "box",
         binSize: "week",
       },
       {
         label: "Counts",
         subUnit: firstSubUnitName(unit),
-        tagFilters: [],
+        filter: emptyPointFilter(),
         graphType: "bar-count",
         binSize: "week",
       },
@@ -97,16 +93,45 @@ export const defaultBleScaleGraphs = (unit: Unit): GraphProps[] => {
     {
       label: "Measurements",
       subUnit: firstSubUnitName(unit),
-      tagFilters: [],
+      filter: emptyPointFilter(),
       graphType: "bar-sum",
       binSize: "point",
     },
     {
       label: "Daily stats",
       subUnit: firstSubUnitName(unit),
-      tagFilters: [],
+      filter: emptyPointFilter(),
       graphType: "box",
       binSize: "day",
     },
   ];
 };
+
+/**
+ * The sub-unit a new graph, calendar or stat counts: `preferred` if the activity has it,
+ * else its first. Null for an activity with at most one value.
+ */
+export const subUnitFor = (unit: Unit, preferred: string | null): string | null =>
+  unit.type === "multiple" ? (unit.values.find((v) => v.name === preferred)?.name ?? unit.values[0].name) : null;
+
+/** A new stat counting the points of a filter, as "Add as stat" makes it */
+export const statFromFilter = (unit: Unit, filter: StatFilter, subUnit: string | null): Stat => ({
+  label: "Filtered",
+  value: unit.type === "none" ? "n_points" : "mean",
+  subUnit: subUnitFor(unit, subUnit),
+  filter,
+});
+
+export const calendarFromFilter = (unit: Unit, filter: PointFilter, subUnit: string | null): CalendarProps => ({
+  ...defaultCalendar(unit),
+  label: "Filtered",
+  subUnit: subUnitFor(unit, subUnit),
+  filter,
+});
+
+export const graphFromFilter = (unit: Unit, filter: PointFilter, subUnit: string | null): GraphProps => ({
+  ...defaultGraphs(unit)[0],
+  label: "Filtered",
+  subUnit: subUnitFor(unit, subUnit),
+  filter,
+});

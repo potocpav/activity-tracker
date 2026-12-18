@@ -88,6 +88,21 @@ export type SetTag = {
   color: number;
 };
 
+/**
+ * Mutually exclusive tags: a data point carries at most one tag of each group. Groups have
+ * no name or color of their own; an activity's groups are listed in display order.
+ */
+export type TagGroup = {
+  uuid: string;
+  tags: Tag[];
+};
+
+/** A tag group as the activity editor edits it; `uuid` is null for a new group */
+export type SetTagGroup = {
+  uuid: string | null;
+  tags: SetTag[];
+};
+
 export type TagName = string;
 
 /**
@@ -149,23 +164,26 @@ export const allStatPeriods: StatPeriod[] = [
   "all_time",
 ];
 
+/**
+ * The values a filter allows in one tag group: tag names, and null for "no tag of this
+ * group". A group the filter does not mention allows anything. `tags` is never empty.
+ */
 export type TagFilter = {
-  name: string;
-  state: "yes" | "no";
+  groupUuid: string;
+  tags: (TagName | null)[];
 };
 
 export type Stat = {
   label: string;
   value: StatValue;
   subUnit: string | null;
-  period: StatPeriod;
-  tagFilters: TagFilter[];
+  filter: StatFilter;
 };
 
 export type CalendarProps = {
   label: string;
   value: StatValue;
-  tagFilters: TagFilter[];
+  filter: PointFilter;
   subUnit: string | null;
 };
 
@@ -181,7 +199,7 @@ export const binSizes: BinSize[] = ["day", "week", "month", "quarter", "year"];
 
 export type GraphProps = {
   label: string;
-  tagFilters: TagFilter[];
+  filter: PointFilter;
   subUnit: string | null;
   graphType: GraphType;
   binSize: BinSize;
@@ -207,18 +225,25 @@ export type DataSort = {
 };
 
 /**
- * How the data point list is narrowed down and ordered, edited on the `EditFilter`
- * screen. Persisted per activity, so the list opens the way the user left it.
+ * Which data points a graph, calendar, stat or the data list counts. Edited with
+ * `FilterEditor`; matched by `Model/Filter`.
  */
-export type DataFilter = {
-  period: StatPeriod;
+export type PointFilter = {
   tagFilters: TagFilter[];
   /** Only the constraints that actually bound something are kept */
   valueConstraints: ValueConstraint[];
-  /** When set, only points carrying a note are listed */
+  /** When set, only points carrying a note count */
   onlyWithNote: boolean;
-  sort: DataSort;
 };
+
+/** A stat's filter: the points, and the period they are taken from */
+export type StatFilter = PointFilter & { period: StatPeriod };
+
+/**
+ * How the data point list is narrowed down and ordered, edited on the `EditFilter`
+ * screen. Persisted per activity, so the list opens the way the user left it.
+ */
+export type DataFilter = StatFilter & { sort: DataSort };
 
 export const defaultDataFilter = (): DataFilter => ({
   period: "all_time",
@@ -248,7 +273,7 @@ export type ActivityType = {
   description: string;
   unit: Unit;
   dataPoints: DataPoint[];
-  tags: Tag[];
+  tagGroups: TagGroup[];
   color: number;
   stats: Stat[];
   calendars: CalendarProps[];

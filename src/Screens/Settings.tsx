@@ -181,7 +181,7 @@ const Settings = () => {
             description: habit.question,
             unit: unit,
             dataPoints: dataPoints,
-            tags: [],
+            tagGroups: [],
             color: habit.color,
             stats: defaultStats(unit),
             calendars: [defaultCalendar(unit)],

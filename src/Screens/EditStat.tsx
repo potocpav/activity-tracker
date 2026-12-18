@@ -1,18 +1,21 @@
 import React, { Fragment } from "react";
-import { ScrollView, ToastAndroid, View } from "react-native";
+import { ScrollView, Text, ToastAndroid, View } from "react-native";
 import useStore from "../Model/Store";
 import {
   ActivityType,
-  StatPeriod,
+  DataFilter,
+  Stat,
+  StatFilter,
   StatValue,
-  TagFilter,
-  allStatPeriods,
   unaryStatValues,
   numericStatValues,
   State,
+  defaultDataFilter,
 } from "../Model/StoreTypes";
-import { valueToLabel, periodToLabel } from "../Model/Activity";
-import TagMenu from "../Components/TagMenu";
+import { valueToLabel } from "../Model/Activity";
+import { emptyPointFilter, pointFilterOf } from "../Model/Filter";
+import FilterEditor from "../Components/FilterEditor";
+import FilterActions from "../Components/FilterActions";
 import SubUnitMenu from "../Components/SubUnitMenu";
 import DropdownMenu from "../Components/DropdownMenu";
 import StatView from "../Components/StatView";
@@ -40,11 +43,12 @@ const EditStat = ({ navigation, route }: { navigation: any; route: any }) => {
   const [inputSubUnit, setInputSubUnit] = React.useState<string | null>(
     stat?.subUnit || (activity.unit.type === "multiple" ? activity.unit.values[0].name : null),
   );
-  const [inputPeriod, setInputPeriod] = React.useState<StatPeriod | null>(stat?.period || "today");
-  const [inputTagFilters, setInputTagFilters] = React.useState<TagFilter[]>(stat?.tagFilters || []);
-
-  const [tagsMenuVisible, setTagsMenuVisible] = React.useState(false);
-  const [periodMenuVisible, setPeriodMenuVisible] = React.useState(false);
+  // Edited as a whole data filter, of which the stat keeps its points and period
+  const filterInput = (filter: StatFilter): DataFilter => ({ ...defaultDataFilter(), ...filter });
+  const newStatFilter = (): StatFilter => ({ ...emptyPointFilter(), period: "today" });
+  const [inputFilter, setInputFilter] = React.useState<DataFilter>(filterInput(stat?.filter ?? newStatFilter()));
+  // Remounts the filter editor, so that its typed bounds reload
+  const [filterKey, setFilterKey] = React.useState(0);
   const [subUnitMenuVisible, setSubUnitMenuVisible] = React.useState(false);
   const [valueMenuVisible, setValueMenuVisible] = React.useState(false);
 
@@ -54,26 +58,25 @@ const EditStat = ({ navigation, route }: { navigation: any; route: any }) => {
       setInputLabel(stat.label);
       setInputValue(stat.value);
       setInputSubUnit(stat.subUnit);
-      setInputPeriod(stat.period);
-      setInputTagFilters(stat.tagFilters);
+      setInputFilter(filterInput(stat.filter));
     } else {
       setInputLabel("New Stat");
       setInputValue("mean");
       setInputSubUnit(activity.unit.type === "multiple" ? activity.unit.values[0].name : null);
-      setInputPeriod("today");
-      setInputTagFilters([]);
+      setInputFilter(filterInput(newStatFilter()));
     }
+    setFilterKey((key) => key + 1);
   }, [stat, activity.unit]);
 
   // Value to display in dialog
-  const dialogStat =
-    inputValue !== null && inputPeriod !== null
+  const statFilter: StatFilter = { ...pointFilterOf(inputFilter), period: inputFilter.period };
+  const dialogStat: Stat | null =
+    inputValue !== null
       ? {
           label: inputLabel,
           value: inputValue,
           subUnit: inputSubUnit,
-          period: inputPeriod,
-          tagFilters: inputTagFilters,
+          filter: statFilter,
         }
       : null;
 
@@ -156,17 +159,6 @@ const EditStat = ({ navigation, route }: { navigation: any; route: any }) => {
               marginVertical: 5,
             }}
           >
-            {/* Period */}
-            <DropdownMenu
-              options={allStatPeriods.map((p: StatPeriod) => ({ key: p, label: periodToLabel(p) }))}
-              selectedKey={inputPeriod || ""}
-              onSelect={(key: string) => setInputPeriod(key as StatPeriod)}
-              visible={periodMenuVisible}
-              setVisible={setPeriodMenuVisible}
-              label="Period"
-              theme={theme}
-            />
-
             {/* SubUnit menu */}
             <SubUnitMenu
               subUnitNames={subUnitNames}
@@ -187,18 +179,27 @@ const EditStat = ({ navigation, route }: { navigation: any; route: any }) => {
               label="Value"
               theme={theme}
             />
+          </View>
 
-            {/* Tags */}
-            {activity.tags.length > 0 && (
-              <TagMenu
-                tags={inputTagFilters}
-                onChange={(tags) => setInputTagFilters(tags)}
-                menuVisible={tagsMenuVisible}
-                setMenuVisible={setTagsMenuVisible}
-                activityTags={activity.tags}
-                activity={activity}
-              />
-            )}
+          <View style={{ flexDirection: "row", alignItems: "center", paddingLeft: 16, paddingRight: 4 }}>
+            <Text style={{ flex: 1, color: theme.onSurface, fontSize: 16 }}>Filter</Text>
+            <FilterActions
+              activity={activity}
+              navigation={navigation}
+              source="stat"
+              filter={statFilter}
+              subUnit={inputSubUnit}
+              color={theme.onSurfaceVariant}
+            />
+          </View>
+          <View style={{ gap: 10, paddingHorizontal: 10, paddingBottom: 10 }}>
+            <FilterEditor
+              key={filterKey}
+              activity={activity}
+              value={inputFilter}
+              onChange={setInputFilter}
+              showPeriod
+            />
           </View>
         </SafeAreaView>
       </ScrollView>
