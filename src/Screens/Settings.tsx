@@ -3,6 +3,7 @@ import { ScrollView, ToastAndroid, Alert, Linking } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import useStore, { partialize } from "../Model/Store";
 import { version, migrate } from "../Model/Migrations";
+import { readBackup } from "../Model/Restore";
 import { File, Paths, EncodingType } from "expo-file-system";
 import * as DocumentPicker from "expo-document-picker";
 import * as Sharing from "expo-sharing";
@@ -11,7 +12,7 @@ import { Button, Switch } from "../Components/Element";
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { ListSection, ListItem, ListIcon } from "../Components/List";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { allHints, ActivityType, DataPoint, Unit, NewActivity, dayToISO, defaultDataFilter } from "../Model/StoreTypes";
+import { allHints, ActivityType, Unit, NewActivity, dayToISO, defaultDataFilter } from "../Model/StoreTypes";
 import * as D from "../Model/Date";
 import { SystemBars } from "../Components/SystemBars";
 import * as SQLite from "expo-sqlite";
@@ -34,7 +35,6 @@ const Settings = () => {
   const exportLockedActivities = useStore((state: any) => state.exportLockedActivities);
   const setExportLockedActivities = useStore((state: any) => state.setExportLockedActivities);
   const state = useStore((state: any) => state);
-  const setState = useStore((state: any) => state.setState);
   const addActivityTab = useStore((state: any) => state.addActivityTab);
   const activeHints = useStore((state: any) => state.activeHints);
   const showHints = useStore((state: any) => state.showHints);
@@ -113,63 +113,23 @@ const Settings = () => {
     }
   };
 
-  const importData = async () => {
+  // Picks a backup file and opens the Restore Backup screen, which shows what restoring it would do
+  const restoreFromBackup = async () => {
     const result = await DocumentPicker.getDocumentAsync({
       type: "application/json",
       copyToCacheDirectory: true,
     });
-    if (!result.canceled) {
-      const asset = result.assets[0];
-
-      try {
-        const file = new File(asset.uri);
-        const contents = await file.text();
-        const json = JSON.parse(contents);
-
-        if (json.version === undefined) {
-          Alert.alert("Import Error", "Version is missing");
-          return;
-        }
-        let migrated = migrate(json, json.version);
-
-        // Every stored date must read back as a calendar day.
-        const unreadable = (Object.values(migrated.activities) as ActivityType[]).flatMap((activity: ActivityType) =>
-          activity.dataPoints
-            .filter((dp: DataPoint) => D.fromISODate(dp.date) === null)
-            .map((dp: DataPoint) => `${activity.name}: "${dp.date}"`),
-        );
-        if (unreadable.length > 0) {
-          const shown = unreadable.slice(0, 5).join("\n");
-          const rest = unreadable.length > 5 ? `\n…and ${unreadable.length - 5} more` : "";
-          Alert.alert(
-            "Import Error",
-            `${unreadable.length} data point${unreadable.length === 1 ? " has" : "s have"} an unreadable date. ` +
-              `Nothing was imported.\n\n${shown}${rest}`,
-          );
-          return;
-        }
-
-        // sort data points by date
-        migrated = {
-          ...migrated,
-          activities: Object.fromEntries(
-            Object.entries(migrated.activities as Record<string, ActivityType>).map(([uuid, activity]) => [
-              uuid,
-              {
-                ...activity,
-                dataPoints: [...activity.dataPoints].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)),
-              },
-            ]),
-          ),
-        };
-
-        setState(migrated);
-        ToastAndroid.show("Data imported successfully", ToastAndroid.SHORT);
-      } catch (error) {
-        console.error(error);
-        Alert.alert((error as Error).name, (error as Error).message);
-        return;
-      }
+    if (result.canceled) {
+      return;
+    }
+    const asset = result.assets[0];
+    try {
+      const json = JSON.parse(await new File(asset.uri).text());
+      const { backup, problems } = readBackup(json, version, migrate);
+      (navigation as any).navigate("RestoreBackup", { fileName: asset.name, backup, problems });
+    } catch (error) {
+      console.error(error);
+      Alert.alert("Can't read the backup", (error as Error).message);
     }
   };
 
@@ -314,16 +274,16 @@ const Settings = () => {
               onPress={() => (exportLockedActivities ? withAuthentication(exportData) : exportData())}
             />
             <ListItem
-              title="Data Import"
-              description="Import data from a backup file. This will overwrite all existing data."
-              icon="download"
-              onPress={importData}
-            />
-            <ListItem
               title="Import from Loop Habit Tracker"
               description="Import habits from a Loop Habit Tracker backup file."
               icon="refresh"
               onPress={importLoopHabitTrackerData}
+            />
+            <ListItem
+              title="Restore from Backup"
+              description="Choose which activities and settings to restore from a backup file."
+              icon="backup-restore"
+              onPress={restoreFromBackup}
             />
           </ListSection>
 

@@ -44,6 +44,7 @@ import { version, migrate } from "./Migrations";
 import { env } from "./Uuid";
 import * as Ops from "./StoreOps";
 import { mapActivity } from "./StoreOps";
+import { applyRestore, Backup, RestoreOptions } from "./Restore";
 
 // Save only the state that is needed to be saved
 export const partialize = (state: State) => ({
@@ -111,6 +112,27 @@ const useStore = create<State>()(
 
       setState: (state: State) => {
         set(state);
+      },
+
+      // Restores whole activities from a backup (see `Model/Restore`), and optionally its settings
+      restoreBackup: (backup: Backup, options: RestoreOptions & { settings: boolean }) => {
+        set((state: State) => ({
+          ...applyRestore(
+            {
+              tabs: state.tabs,
+              activities: state.activities,
+              currentTabUuid: state.currentTabUuid,
+              deletedTabs: state.deletedTabs,
+              deletedActivities: state.deletedActivities,
+              deletedDataPoints: state.deletedDataPoints,
+              deletedTags: state.deletedTags,
+            },
+            backup.model,
+            options,
+            env,
+          ),
+          ...(options.settings ? backup.settings : {}),
+        }));
       },
 
       setTheme: (theme: "system" | "light" | "dark") => {

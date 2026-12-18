@@ -40,6 +40,7 @@
 - Show activity tabs in a strip under the header; tap or swipe to switch tabs
 - Add, rename, reorder and delete tabs in the new Tabs screen
 - Move selected activities to another tab or a new one, or delete them together
+- Replace Data Import with Restore from Backup: choose which activities and settings to restore, and whether to keep activities the backup doesn't have
 - Add an "Export locked activities" setting
 - Keep the identifiers of tabs, activities, data points and tags in exports, to allow merging exports in the future
 - Record deleted items, to allow merging exports in the future
