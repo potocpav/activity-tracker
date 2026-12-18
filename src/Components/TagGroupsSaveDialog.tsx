@@ -56,9 +56,7 @@ const TagGroupsSaveDialog = ({
         {clearedFilters.length > 0 && (
           <View style={{ gap: 4 }}>
             <Text style={{ color: theme.onSurface, fontSize: 16 }}>Some filters will lose their tag conditions</Text>
-            <Text style={{ color: theme.onSurfaceVariant, fontSize: 12 }}>
-              Reason: tag groups have changed.
-            </Text>
+            <Text style={{ color: theme.onSurfaceVariant, fontSize: 12 }}>Reason: tag groups have changed.</Text>
             {clearedFilters.map((label, i) => (
               <View key={i} style={{ flexDirection: "row", gap: 6 }}>
                 <Text style={{ color: theme.onSurface }}>•</Text>

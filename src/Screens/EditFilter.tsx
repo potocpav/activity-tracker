@@ -1,5 +1,5 @@
-import React, { Fragment } from "react";
-import { ScrollView, Text } from "react-native";
+import React from "react";
+import { KeyboardAvoidingView, ScrollView, Text } from "react-native";
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { SystemBars } from "../Components/SystemBars";
@@ -45,33 +45,33 @@ const EditFilter = ({ navigation, route }: { navigation: any; route: any }) => {
   const initial = (): DataFilter =>
     item === null ? activity.dataFilter : { ...defaultDataFilter(), ...(item && pointFilterOf(item.filter)) };
   const [input, setInput] = React.useState<DataFilter>(initial);
-  // Remounts the editor, so that its typed bounds reload after a reset
-  const [editorKey, setEditorKey] = React.useState(0);
 
   // What the filter would count, so the user sees it bite before applying it. A graph or
   // calendar counts its points over all time.
   const counted = isData ? input : { ...input, period: "all_time" as const };
   const nListed = filterDataPoints(activity.dataPoints, activity, counted, today, weekStart, day).length;
 
-  const handleApply = () => {
+  const apply = (filter: DataFilter) => {
     if (target.type === "data") {
-      setActivityDataFilter(activityUuid, input);
+      setActivityDataFilter(activityUuid, filter);
     } else if (target.type === "graph") {
-      setActivityGraph(activityUuid, target.index, { ...activity.graphs[target.index], filter: pointFilterOf(input) });
+      setActivityGraph(activityUuid, target.index, { ...activity.graphs[target.index], filter: pointFilterOf(filter) });
     } else {
       setActivityCalendar(activityUuid, target.index, {
         ...activity.calendars[target.index],
-        filter: pointFilterOf(input),
+        filter: pointFilterOf(filter),
       });
     }
     navigation.goBack();
   };
 
+  const handleApply = () => apply(input);
+
+  // Clears the filter and leaves, as applying an empty filter would
   const handleReset = () => {
     const reset = defaultDataFilter();
     // Reset leaves alone what this screen doesn't show
-    setInput(isData ? reset : { ...input, ...pointFilterOf(reset) });
-    setEditorKey((key) => key + 1);
+    apply(isData ? reset : { ...input, ...pointFilterOf(reset) });
   };
 
   // The sub-unit a graph, calendar or stat made from this filter counts
@@ -108,15 +108,19 @@ const EditFilter = ({ navigation, route }: { navigation: any; route: any }) => {
   }
 
   return (
-    <Fragment>
+    // Edge to edge, the window doesn't shrink for the keyboard: make room for it here, as
+    // the data point editor does, so the note search and value bounds stay visible
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding" keyboardVerticalOffset={100}>
       <SystemBars style={{ statusBar: "light", navigationBar: theme.variant == "light" ? "dark" : "light" }} />
-      <ScrollView>
-        <SafeAreaView edges={["left", "right", "bottom"]} style={{ gap: 10, padding: 10 }}>
-          <Text style={{ color: theme.onSurfaceVariant, fontSize: 16, textAlign: "center" }}>
-            {nListed} of {activity.dataPoints.length} {activity.dataPoints.length === 1 ? "point" : "points"}
-          </Text>
+      {/* The count stays in sight while the filter scrolls under it */}
+      <SafeAreaView edges={["left", "right"]} style={{ paddingHorizontal: 10, paddingVertical: 8 }}>
+        <Text style={{ color: theme.onSurfaceVariant, fontSize: 16, textAlign: "center" }}>
+          {nListed} of {activity.dataPoints.length} {activity.dataPoints.length === 1 ? "point" : "points"}
+        </Text>
+      </SafeAreaView>
+      <ScrollView keyboardShouldPersistTaps="handled" style={{ flex: 1 }}>
+        <SafeAreaView edges={["left", "right", "bottom"]} style={{ gap: 10, paddingHorizontal: 10, paddingBottom: 10 }}>
           <FilterEditor
-            key={editorKey}
             activity={activity}
             value={input}
             onChange={setInput}
@@ -126,7 +130,7 @@ const EditFilter = ({ navigation, route }: { navigation: any; route: any }) => {
           />
         </SafeAreaView>
       </ScrollView>
-    </Fragment>
+    </KeyboardAvoidingView>
   );
 };
 

@@ -10,14 +10,46 @@ import { numberToString, renderLongFormValue, stringToNumber } from "./Unit.ts";
  * tags, bounds on values, and "only with a note". Pure, so `node --test` covers it.
  */
 
-export const emptyPointFilter = (): PointFilter => ({ tagFilters: [], valueConstraints: [], onlyWithNote: false });
+export const emptyPointFilter = (): PointFilter => ({
+  tagFilters: [],
+  valueConstraints: [],
+  onlyWithNote: false,
+  noteSearch: "",
+});
 
 /** Just the point-matching part of a larger filter (a stat's or the data list's) */
 export const pointFilterOf = (filter: PointFilter): PointFilter => ({
   tagFilters: filter.tagFilters,
   valueConstraints: filter.valueConstraints,
   onlyWithNote: filter.onlyWithNote,
+  noteSearch: filter.noteSearch,
 });
+
+/** Text as a search compares it: without accents (č → c), lower case, single-spaced, trimmed */
+export const normalizeText = (text: string): string =>
+  text
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
+
+// Normalized notes, by data point: a search runs over every point on each keystroke
+const normalizedNotes = new WeakMap<DataPoint, string>();
+const normalizedNote = (dataPoint: DataPoint): string => {
+  let note = normalizedNotes.get(dataPoint);
+  if (note === undefined) {
+    note = normalizeText(dataPoint.note ?? "");
+    normalizedNotes.set(dataPoint, note);
+  }
+  return note;
+};
+
+/** Whether a point's note contains the search; an empty search matches every point */
+export const matchesNoteSearch = (dataPoint: DataPoint, search: string): boolean => {
+  const needle = normalizeText(search);
+  return needle === "" || ((dataPoint.note ?? "") !== "" && normalizedNote(dataPoint).includes(needle));
+};
 
 /**
  * One of a data point's values, or null when the point does not carry it. Unlike
@@ -76,6 +108,7 @@ export const matchesValueConstraints = (dataPoint: DataPoint, constraints: Value
 export const matchesPointFilter = (dataPoint: DataPoint, filter: PointFilter, context: FilterContext): boolean =>
   matchesTagFilters(dataPoint, filter.tagFilters, context.tagGroups) &&
   (!filter.onlyWithNote || (dataPoint.note ?? "") !== "") &&
+  matchesNoteSearch(dataPoint, filter.noteSearch) &&
   matchesValueConstraints(dataPoint, filter.valueConstraints, context.unit);
 
 /**
@@ -96,7 +129,10 @@ export const extractValue = (
 };
 
 export const isPointFilterActive = (filter: PointFilter): boolean =>
-  filter.tagFilters.length > 0 || filter.valueConstraints.length > 0 || filter.onlyWithNote;
+  filter.tagFilters.length > 0 ||
+  filter.valueConstraints.length > 0 ||
+  filter.onlyWithNote ||
+  filter.noteSearch.trim() !== "";
 
 /** The sub-unit a value bound applies to, or null if the unit has no such value */
 const constraintUnit = (unit: Unit, subUnitName: string | null): SubUnit | null => {
@@ -143,7 +179,11 @@ export const describeFilter = (
       parts.push(`${name}≤ ${render(c.max)}`);
     }
   }
-  if (filter.onlyWithNote) {
+  const search = filter.noteSearch.trim();
+  if (search !== "") {
+    // A search implies a note
+    parts.push(`"${search}"`);
+  } else if (filter.onlyWithNote) {
     parts.push("with a note");
   }
   return parts.join(" · ");
@@ -191,10 +231,22 @@ export const mapActivityFilters = (
  * Store version 42: graphs, calendars and stats get a `filter` in place of their
  * `tagFilters`, and a stat's `period` moves into its filter. In place.
  */
+/** Store version 45: every filter gets an empty note search. In place. */
+export const migrateNoteSearch = (activity: any) => {
+  for (const item of [...activity.stats, ...activity.calendars, ...activity.graphs]) {
+    item.filter.noteSearch ??= "";
+  }
+  if (activity.dataFilter) {
+    activity.dataFilter.noteSearch ??= "";
+  }
+};
+
 export const migrateActivityFilters = (activity: any) => {
-  const filterOf = (tagFilters: any[] | undefined): PointFilter => ({
-    ...emptyPointFilter(),
+  // The filter as version 42 had it; later fields come with their own migrations
+  const filterOf = (tagFilters: any[] | undefined) => ({
     tagFilters: tagFilters ?? [],
+    valueConstraints: [],
+    onlyWithNote: false,
   });
   activity.stats = activity.stats.map(({ tagFilters, period, ...stat }: any) => ({
     ...stat,

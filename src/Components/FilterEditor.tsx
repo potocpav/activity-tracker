@@ -17,9 +17,9 @@ import { formatDate, periodToLabel } from "../Model/Activity";
 import { numberToString, renderUnit, stringToNumber } from "../Model/Unit";
 import DropdownMenu from "./DropdownMenu";
 import TagGroupSelector from "./TagGroupSelector";
-import { describeTagFilters } from "../Model/Tags";
 import { ValueEditor } from "./UnitView";
-import { Button, Divider, Switch } from "./Element";
+import { Button, CloseButton, Divider, Switch } from "./Element";
+import TextField from "./TextField";
 import { ListItem } from "./List";
 import { useAppTheme, useThemePalette } from "../Model/Theme";
 
@@ -262,11 +262,6 @@ const FilterEditor = ({
             palette={palette}
             theme={theme}
           />
-          <Text style={{ color: theme.onSurfaceVariant, fontSize: 12, paddingTop: 6 }}>
-            {value.tagFilters.length === 0
-              ? "Any tags."
-              : describeTagFilters(value.tagFilters, activity.tagGroups).join(" ∧ ")}
-          </Text>
         </Section>
       )}
 
@@ -282,13 +277,27 @@ const FilterEditor = ({
 
       <Section title="Notes" flush>
         <ListItem
-          title="Only points with a note"
+          title="Note present"
           icon="note-text-outline"
           onPress={() => onChange({ ...value, onlyWithNote: !value.onlyWithNote })}
           right={
             <Switch value={value.onlyWithNote} onValueChange={(onlyWithNote) => onChange({ ...value, onlyWithNote })} />
           }
         />
+        <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 4, paddingHorizontal: 16 }}>
+          <TextField
+            label="Search notes"
+            value={value.noteSearch}
+            onChangeText={(noteSearch: string) => onChange({ ...value, noteSearch })}
+            autoCapitalize="none"
+            autoCorrect={false}
+            activityColor={activity.color}
+            containerStyle={{ flex: 1 }}
+          />
+          {value.noteSearch !== "" && (
+            <CloseButton onPress={() => onChange({ ...value, noteSearch: "" })} color={theme.onSurfaceVariant} />
+          )}
+        </View>
       </Section>
     </Fragment>
   );

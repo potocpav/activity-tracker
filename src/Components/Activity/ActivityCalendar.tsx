@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { StyleSheet, Text, View, ToastAndroid } from "react-native";
 import useStore from "../../Model/Store";
 import { ActivityType, StatValue, State } from "../../Model/StoreTypes";
-import { FilterButton, FilterLabel } from "../FilterLabel";
+import { FilterButton } from "../FilterLabel";
 import { isPointFilterActive } from "../../Model/Filter";
 import Calendar from "../Calendar";
 import ValueMenu from "../ValueMenu";
@@ -57,7 +57,6 @@ const ActivityCalendar = ({ navigation, activityUuid, calendarIndex }: ActivityC
         {calendarIndex === 0 && activity.dataPoints.length > 20 && <Hint hint="rename_calendar" />}
         <Calendar navigation={navigation} activityUuid={activityUuid} calendarIndex={calendarIndex} />
       </View>
-      <FilterLabel activity={activity} filter={calendar.filter} theme={theme} />
       {calendarIndex === 0 && activity.dataPoints.length > 0 && <Hint hint="calendar_introduction" />}
       {calendarIndex === 0 && activity.unit.type === "none" && activity.dataPoints.length > 10 && (
         <Hint hint="quick_check_daily_activity" />

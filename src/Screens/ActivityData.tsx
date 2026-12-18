@@ -12,6 +12,7 @@ import {
   State,
   dayToISO,
   isDataFilterActive,
+  defaultDataFilter,
   isDataSortActive,
 } from "../Model/StoreTypes";
 import { filterDataPoints, formatDate, periodToLabel } from "../Model/Activity";
@@ -443,6 +444,7 @@ const ActivityData = ({ navigation, route }: ActivityDataProps) => {
   // Which points are listed, and in what order, is the activity's persisted filter,
   // edited on the `EditFilter` screen. A `day` pins the list to that one day.
   const filter = activity.dataFilter;
+  const setActivityDataFilter = useStore((state: any) => state.setActivityDataFilter);
   const filterActive = isDataFilterActive(filter, day) || isDataSortActive(filter);
   const startingTags = requiredTags(filter.tagFilters);
 
@@ -599,6 +601,8 @@ const ActivityData = ({ navigation, route }: ActivityDataProps) => {
           theme={theme}
           // A list pinned to a day doesn't apply the period
           periodLabel={day === undefined && filter.period !== "all_time" ? periodToLabel(filter.period) : null}
+          // Clears the filter and the sort order, as the filter screen's clear button does
+          onClear={() => setActivityDataFilter(activity.uuid, defaultDataFilter())}
         />
       )}
       {sections.length === 0 ? (

@@ -118,6 +118,54 @@ describe("extractValue", () => {
   });
 });
 
+describe("note search", () => {
+  test("normalizes accents, case and whitespace", () => {
+    assert.equal(F.normalizeText("  Čeřý   ŽLUŤOUČKÝ\tkůň "), "cery zlutoucky kun");
+  });
+
+  test("matches a substring of the note, ignoring accents and case", () => {
+    const f = filter({ noteSearch: " RUN " });
+    assert.equal(F.matchesPointFilter(point({ note: "Running in the rain" }), f, ctx(km)), true);
+    assert.equal(F.matchesPointFilter(point({ note: "walk" }), f, ctx(km)), false);
+    assert.equal(F.matchesPointFilter(point(), f, ctx(km)), false);
+    const czech = filter({ noteSearch: "skala" });
+    assert.equal(F.matchesPointFilter(point({ note: "Nová Skála" }), czech, ctx(km)), true);
+  });
+
+  test("an empty or blank search matches every point and is not a filter", () => {
+    const f = filter({ noteSearch: "   " });
+    assert.equal(F.matchesPointFilter(point(), f, ctx(km)), true);
+    assert.equal(F.isPointFilterActive(f), false);
+    assert.equal(F.isPointFilterActive(filter({ noteSearch: "x" })), true);
+  });
+
+  test("combines with tags", () => {
+    const f = filter({ noteSearch: "rain", tagFilters: [{ groupUuid: "g1", tags: ["a"] }] });
+    assert.equal(F.matchesPointFilter(point({ note: "rain", tags: ["a"] }), f, ctx(km)), true);
+    assert.equal(F.matchesPointFilter(point({ note: "rain", tags: ["c"] }), f, ctx(km)), false);
+  });
+
+  test("the label quotes the search, which stands for the note switch too", () => {
+    assert.equal(F.describeFilter(filter({ noteSearch: " rain ", onlyWithNote: true }), ctx(km)), '"rain"');
+    assert.equal(F.describeFilter(filter({ onlyWithNote: true }), ctx(km)), "with a note");
+  });
+
+  test("migration gives every filter an empty search", () => {
+    const old = (): any => ({ tagFilters: [], valueConstraints: [], onlyWithNote: false });
+    const activity: any = {
+      stats: [{ filter: old() }],
+      calendars: [{ filter: old() }],
+      graphs: [{ filter: { ...old(), noteSearch: "kept" } }],
+      dataFilter: old(),
+    };
+    F.migrateNoteSearch(activity);
+    assert.equal(activity.stats[0].filter.noteSearch, "");
+    assert.equal(activity.calendars[0].filter.noteSearch, "");
+    assert.equal(activity.graphs[0].filter.noteSearch, "kept");
+    assert.equal(activity.dataFilter.noteSearch, "");
+  });
+});
+
 describe("describeFilter", () => {
   test("is empty when nothing is filtered", () => {
     assert.equal(F.describeFilter(filter(), ctx(km)), "");
@@ -187,6 +235,6 @@ describe("migrateActivityFilters", () => {
     });
     assert.deepEqual(activity.calendars[0].filter, { tagFilters: tags, valueConstraints: [], onlyWithNote: false });
     assert.ok(!("tagFilters" in activity.graphs[0]));
-    assert.deepEqual(activity.graphs[0].filter, F.emptyPointFilter());
+    assert.deepEqual(activity.graphs[0].filter, { tagFilters: [], valueConstraints: [], onlyWithNote: false });
   });
 });

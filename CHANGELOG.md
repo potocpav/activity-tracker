@@ -51,9 +51,10 @@
 
 #### Filtering
 
-- Filter graphs, calendars and stats like the data list: by tags, value bounds and notes. The filter is shown under each graph and calendar, and at the top of the data list
+- Filter graphs, calendars and stats like the data list: by tags, value bounds and notes. The data list shows its filter at the top, with a link to clear it
 - Add a stat, calendar or graph from any filter, or show the data a graph's, calendar's or stat's filter matches
 - Show the number of shown and total points on the data screen, and color the filter icon when filtering is active
+- Search notes in any filter, ignoring case and accents
 - Keep value filters when a sub-unit is renamed, and drop only those a unit change makes meaningless
 
 #### Tag groups

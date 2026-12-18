@@ -19,7 +19,7 @@ import {
 } from "../../Model/StoreTypes";
 import { binStart, binTimeSeries } from "../../Model/Activity";
 import { extractValue, isPointFilterActive } from "../../Model/Filter";
-import { FilterButton, FilterLabel } from "../FilterLabel";
+import { FilterButton } from "../FilterLabel";
 import * as D from "../../Model/Date";
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import SubUnitMenu from "../SubUnitMenu";
@@ -143,7 +143,6 @@ const ActivityGraph = ({
           theme={theme}
         />
       </View>
-      <FilterLabel activity={activity} filter={graph.filter} theme={theme} />
       <View
         key="menusRow"
         style={{ flexDirection: "row", justifyContent: "center", alignItems: "center", flexWrap: "wrap" }}

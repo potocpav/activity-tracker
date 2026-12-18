@@ -2,7 +2,7 @@ import { GraphProps, HintType, allHints, ISODate, dayToISO, defaultDataFilter } 
 import { day, fromISODate } from "./Date";
 import { newUuid } from "./Uuid";
 import { normalizeLegacyState } from "./Normalize";
-import { migrateActivityFilters } from "./Filter";
+import { migrateActivityFilters, migrateNoteSearch } from "./Filter";
 import { migrateTagGroups } from "./Tags";
 
 /**
@@ -21,7 +21,7 @@ const fillMissingUuidsLegacy = (persisted: any) => {
   });
 };
 
-export const version = 44;
+export const version = 45;
 
 export const migrate = (persisted: any, version: number) => {
   if (version < 6) {
@@ -244,6 +244,10 @@ export const migrate = (persisted: any, version: number) => {
   if (version < 44) {
     // Days last until midnight, as before
     persisted.dayEndHour = 0;
+  }
+  if (version < 45) {
+    // Filters can search notes
+    Object.values(persisted.activities as Record<string, any>).forEach(migrateNoteSearch);
   }
   return persisted;
 };

@@ -234,6 +234,8 @@ export type PointFilter = {
   valueConstraints: ValueConstraint[];
   /** When set, only points carrying a note count */
   onlyWithNote: boolean;
+  /** Text the note must contain, as typed; matched ignoring case and accents. "" for none. */
+  noteSearch: string;
 };
 
 /** A stat's filter: the points, and the period they are taken from */
@@ -250,6 +252,7 @@ export const defaultDataFilter = (): DataFilter => ({
   tagFilters: [],
   valueConstraints: [],
   onlyWithNote: false,
+  noteSearch: "",
   sort: { key: "date", subUnit: null, direction: "descending" },
 });
 
@@ -261,7 +264,8 @@ export const isDataFilterActive = (filter: DataFilter, day?: ISODate): boolean =
   (day === undefined && filter.period !== "all_time") ||
   filter.tagFilters.length > 0 ||
   filter.valueConstraints.length > 0 ||
-  filter.onlyWithNote;
+  filter.onlyWithNote ||
+  filter.noteSearch.trim() !== "";
 
 /** Whether the filter lists the data in anything but the default newest-first order */
 export const isDataSortActive = (filter: DataFilter): boolean =>

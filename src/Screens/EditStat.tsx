@@ -1,5 +1,5 @@
-import React, { Fragment } from "react";
-import { ScrollView, Text, ToastAndroid, View } from "react-native";
+import React from "react";
+import { KeyboardAvoidingView, ScrollView, Text, ToastAndroid, View } from "react-native";
 import useStore from "../Model/Store";
 import {
   ActivityType,
@@ -123,9 +123,11 @@ const EditStat = ({ navigation, route }: { navigation: any; route: any }) => {
   }, [activityUuid, dialogStat, navigation, theme, activity]);
 
   return (
-    <Fragment>
+    // Edge to edge, the window doesn't shrink for the keyboard: make room for it here, as
+    // the data point editor does, so the note search and value bounds stay visible
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding" keyboardVerticalOffset={100}>
       <SystemBars style={{ statusBar: "light", navigationBar: theme.variant == "light" ? "dark" : "light" }} />
-      <ScrollView>
+      <ScrollView keyboardShouldPersistTaps="handled">
         <SafeAreaView edges={["left", "right", "bottom"]}>
           <View
             style={{
@@ -203,7 +205,7 @@ const EditStat = ({ navigation, route }: { navigation: any; route: any }) => {
           </View>
         </SafeAreaView>
       </ScrollView>
-    </Fragment>
+    </KeyboardAvoidingView>
   );
 };
 
