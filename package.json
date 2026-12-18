@@ -1,6 +1,6 @@
 {
   "name": "activity-tracker",
-  "version": "3.8.4",
+  "version": "4.0.0",
   "main": "expo/AppEntry.js",
   "scripts": {
     "dev": "APP_VARIANT=development npx expo start",

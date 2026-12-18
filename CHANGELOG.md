@@ -34,7 +34,7 @@
 
 # Changelog
 
-## 4.0.0 (In Progress)
+### 4.0.0 (2026-12-19)
 
 #### Tabs
 
