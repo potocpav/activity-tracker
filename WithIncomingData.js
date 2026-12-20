@@ -7,7 +7,8 @@ const { withAndroidManifest, withMainActivity } = require('@expo/config-plugins'
  * of a cache file holding the text. The app reads either from Linking.
  */
 
-const MIME_TYPES = ['application/json', 'application/octet-stream'];
+// Shared files: some apps label .json files as octet-stream
+const SEND_TYPES = ['application/json', 'application/octet-stream', 'text/plain'];
 
 const intentFilters = () => [
   {
@@ -16,13 +17,14 @@ const intentFilters = () => [
     data: [
       { $: { 'android:scheme': 'content' } },
       { $: { 'android:scheme': 'file' } },
-      ...MIME_TYPES.map((type) => ({ $: { 'android:mimeType': type } })),
+      // Only JSON: octet-stream would list the app for every file of unknown type
+      { $: { 'android:mimeType': 'application/json' } },
     ],
   },
   {
     action: [{ $: { 'android:name': 'android.intent.action.SEND' } }],
     category: [{ $: { 'android:name': 'android.intent.category.DEFAULT' } }],
-    data: [...MIME_TYPES, 'text/plain'].map((type) => ({ $: { 'android:mimeType': type } })),
+    data: SEND_TYPES.map((type) => ({ $: { 'android:mimeType': type } })),
   },
 ];
 
