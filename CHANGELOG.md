@@ -22,7 +22,7 @@
 
 # Changelog
 
-### 4.1.0 (In Progress)
+### 4.1.0 (2026-12-20)
 
 #### Major
 
