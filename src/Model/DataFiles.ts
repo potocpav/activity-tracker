@@ -75,3 +75,15 @@ export const importFromClipboard = async (navigation: any) => {
   }
   openBackupText(navigation, text, "Clipboard");
 };
+
+/**
+ * Opens what another app handed over: a file opened with Activities, or a file or text
+ * shared to it (see WithIncomingData.js). Other links, such as the dev client's, are left alone.
+ */
+export const openIncomingUrl = (navigation: any, url: string | null | undefined) => {
+  if (!url || !/^(content|file):/.test(url)) return;
+  // Content uris often end in an id rather than a name
+  const last = decodeURIComponent(url).split("/").pop() ?? "";
+  const name = url.endsWith("/shared-text.txt") ? "Shared text" : /\.\w+$/.test(last) ? last : "Shared file";
+  openBackupUri(navigation, url, name);
+};

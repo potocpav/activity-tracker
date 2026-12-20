@@ -1,5 +1,6 @@
-import { StyleSheet, View, Appearance } from "react-native";
-import { NavigationContainer, DefaultTheme, DarkTheme } from "@react-navigation/native";
+import { useEffect } from "react";
+import { StyleSheet, View, Appearance, Linking } from "react-native";
+import { NavigationContainer, DefaultTheme, DarkTheme, useNavigationContainerRef } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import Activities from "./Screens/Activities";
 import useStore from "./Model/Store";
@@ -18,6 +19,7 @@ import EditFilter from "./Screens/EditFilter";
 import EditTabs from "./Screens/EditTabs";
 import RestoreBackup from "./Screens/RestoreBackup";
 import ExportData from "./Screens/ExportData";
+import { openIncomingUrl } from "./Model/DataFiles";
 import BleConnectionModal from "./Components/BleConnectionModal";
 import DragUnlockOverlay from "./Components/DragUnlockOverlay";
 import { enableFreeze } from "react-native-screens";
@@ -41,6 +43,14 @@ const App = () => {
   const theme = useAppTheme();
   const blackBackground = useStore((state: any) => state.blackBackground);
   Appearance.setColorScheme(theme.variant);
+  const navigationRef = useNavigationContainerRef();
+
+  // Files opened with the app, and files or text shared to it, open in Restore Backup
+  const openUrl = (url: string | null | undefined) => openIncomingUrl(navigationRef, url);
+  useEffect(() => {
+    const subscription = Linking.addEventListener("url", ({ url }) => openUrl(url));
+    return () => subscription.remove();
+  }, []);
 
   // React Navigation's own colors, mapped from the app theme.
   const navigationBase = theme.variant === "light" ? DefaultTheme : DarkTheme;
@@ -62,7 +72,11 @@ const App = () => {
     <SafeAreaProvider>
       <GestureHandlerRootView>
         <View style={[styles.container]}>
-          <NavigationContainer theme={navigationTheme}>
+          <NavigationContainer
+            ref={navigationRef}
+            theme={navigationTheme}
+            onReady={() => Linking.getInitialURL().then(openUrl)}
+          >
             <Stack.Navigator
               screenOptions={{
                 // Plain screens; the themed screens set their own header color.

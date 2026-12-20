@@ -45,6 +45,7 @@
           }
         }
       ],
+      "./WithIncomingData",
       "./WithOptimizedProguard",
       "@react-native-community/datetimepicker",
       "expo-font",
