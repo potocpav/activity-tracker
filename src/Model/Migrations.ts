@@ -4,6 +4,7 @@ import { newUuid } from "./Uuid";
 import { normalizeLegacyState } from "./Normalize";
 import { migrateActivityFilters, migrateNoteSearch } from "./Filter";
 import { migrateTagGroups } from "./Tags";
+import { migrateColorGroups } from "./Coloring";
 
 /**
  * Gives a uuid to every tab, activity and data point that lacks one, in place. Works on
@@ -21,7 +22,7 @@ const fillMissingUuidsLegacy = (persisted: any) => {
   });
 };
 
-export const version = 45;
+export const version = 46;
 
 export const migrate = (persisted: any, version: number) => {
   if (version < 6) {
@@ -248,6 +249,10 @@ export const migrate = (persisted: any, version: number) => {
   if (version < 45) {
     // Filters can search notes
     Object.values(persisted.activities as Record<string, any>).forEach(migrateNoteSearch);
+  }
+  if (version < 46) {
+    // Calendars and graphs can be colored by a tag group; none is, to start with
+    Object.values(persisted.activities as Record<string, any>).forEach(migrateColorGroups);
   }
   return persisted;
 };

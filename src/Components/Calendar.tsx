@@ -11,11 +11,13 @@ import {
   State,
 } from "../Model/StoreTypes";
 import { findZeroSlice, dayCmp, extractStatValue, binStart, FUTURE_HORIZON_DAYS } from "../Model/Activity";
-import { extractValue } from "../Model/Filter";
+import { extractValue, shownValue } from "../Model/Filter";
+import { ColorPoint, colorHowOfStat, colorShares } from "../Model/Coloring";
+import { shareColor } from "./TagColoring";
 import { requiredTags } from "../Model/Tags";
 import * as D from "../Model/Date";
 import useStore from "../Model/Store";
-import { useAppTheme, FUTURE_OPACITY } from "../Model/Theme";
+import { useAppTheme, useThemePalette, FUTURE_OPACITY } from "../Model/Theme";
 import { useToday } from "../Model/useToday";
 import { renderShortFormValue } from "../Model/Unit";
 import * as Crypto from "expo-crypto";
@@ -39,7 +41,18 @@ type CalendarDayValue = {
   value: number | null;
   isWeekend: boolean;
   hasNotes: boolean;
+  // The day's value split by the tags of the coloring group, bottom up; null when not colored
+  bands: Band[] | null;
 };
+
+type Band = { color: string; share: number };
+
+const sameBands = (a: Band[] | null, b: Band[] | null): boolean =>
+  a === b ||
+  (a !== null &&
+    b !== null &&
+    a.length === b.length &&
+    a.every((band, i) => band.color === b[i].color && band.share === b[i].share));
 
 type WeekColumnProps = {
   weekIdx: number;
@@ -90,7 +103,7 @@ const WeekColumnImpl: React.FC<WeekColumnProps> = ({
           <Text style={[styles.monthLabel, { color: theme.onSurfaceVariant }]}>{`${weekStartParts.year}`}</Text>
         )}
       </View>
-      {dayValues.map(({ day, hasData, hasFilteredData, value, isWeekend, hasNotes }, dayIdx) => {
+      {dayValues.map(({ day, hasData, hasFilteredData, value, isWeekend, hasNotes, bands }, dayIdx) => {
         const isToday = D.compare(todayDay, day) === 0;
         const isFuture = D.compare(day, todayDay) > 0;
         return (
@@ -158,8 +171,17 @@ const WeekColumnImpl: React.FC<WeekColumnProps> = ({
                     borderRadius: isToday ? 5 : 8,
                     alignItems: "center",
                     justifyContent: "center",
+                    overflow: "hidden",
                   }}
                 >
+                  {hasFilteredData && bands !== null && (
+                    // The fill split into horizontal bands, one per tag, stacked from the bottom
+                    <View style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}>
+                      {[...bands].reverse().map((band, i) => (
+                        <View key={i} style={{ flex: band.share, backgroundColor: band.color }} />
+                      ))}
+                    </View>
+                  )}
                   {hasFilteredData && (
                     <Text
                       style={[styles.value, { color: theme.background }]}
@@ -212,7 +234,8 @@ const dayValuesEqual = (a: CalendarDayValue[], b: CalendarDayValue[]): boolean =
       x.value !== y.value ||
       x.isWeekend !== y.isWeekend ||
       x.hasNotes !== y.hasNotes ||
-      x.day.value !== y.day.value
+      x.day.value !== y.day.value ||
+      !sameBands(x.bands, y.bands)
     ) {
       return false;
     }
@@ -241,6 +264,8 @@ const Calendar: React.FC<CalendarComponentProps> = ({ navigation, activityUuid, 
   const calendar = activity.calendars[calendarIndex];
   const theme = useAppTheme(activity.color);
   const dayBackground = theme.primary;
+  const palette = useThemePalette();
+  const colorGroup = activity.tagGroups.find((group) => group.uuid === calendar.colorGroup) ?? null;
   const weekStart = useStore((state: any) => state.weekStart);
   const dimensions = useWindowDimensions();
 
@@ -287,6 +312,16 @@ const Calendar: React.FC<CalendarComponentProps> = ({ navigation, activityUuid, 
       break;
   }
 
+  // The unit the points' values are shown in, so that max and min ties count as shown
+  const valueUnit: SubUnit | null =
+    activity.unit.type === "single"
+      ? activity.unit.unit
+      : activity.unit.type === "multiple"
+        ? (activity.unit.values.find((u) => u.name === calendar.subUnit)?.unit ?? null)
+        : null;
+  const shown = (value: number) => (valueUnit === null ? value : shownValue(value, valueUnit));
+  const colorHow = colorHowOfStat(calendar.value);
+
   const computeWeekDayValues = (weekIdx: number): CalendarDayValue[] => {
     const itemWeekStart = D.firstDay(D.sub(weekIdx, thisWeek));
     const days: CalendarDayValue[] = [];
@@ -294,12 +329,14 @@ const Calendar: React.FC<CalendarComponentProps> = ({ navigation, activityUuid, 
       const day = D.add(dayIdx, itemWeekStart);
       const [dayStart, dayEnd] = findZeroSlice(activity.dataPoints, (dp) => dayCmp(dp, day));
       const filtered: [ISODate, number][] = [];
+      const colorPoints: ColorPoint[] = [];
       let hasNotes = false;
       for (let k = dayStart; k < dayEnd; k++) {
         const dp = activity.dataPoints[k];
         const v = extractValue(dp, calendar.filter, calendar.subUnit, activity);
         if (v !== null) {
           filtered.push([dp.date, v]);
+          colorPoints.push({ value: v, tags: dp.tags });
         }
         if (dp.note !== undefined) {
           hasNotes = true;
@@ -312,6 +349,13 @@ const Calendar: React.FC<CalendarComponentProps> = ({ navigation, activityUuid, 
         value: extractStatValue(filtered, calendar.value, 1),
         isWeekend: ["saturday", "sunday"].includes(D.weekday(day)!),
         hasNotes,
+        bands:
+          colorGroup === null
+            ? null
+            : colorShares(colorPoints, colorGroup, colorHow, shown).map(({ tag, share }) => ({
+                color: shareColor(tag, colorGroup, palette, theme),
+                share,
+              })),
       });
     }
     return days;

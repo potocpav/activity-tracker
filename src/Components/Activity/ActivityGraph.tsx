@@ -16,7 +16,10 @@ import {
   BinnableSize,
   State,
   TagGroup,
+  TagName,
 } from "../../Model/StoreTypes";
+import { colorHowOfGraph, colorShares } from "../../Model/Coloring";
+import { ColorLegend, ColoringButton, shareColor } from "../TagColoring";
 import { binStart, binTimeSeries } from "../../Model/Activity";
 import { extractValue, isPointFilterActive } from "../../Model/Filter";
 import { FilterButton } from "../FilterLabel";
@@ -25,7 +28,7 @@ import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import SubUnitMenu from "../SubUnitMenu";
 import DropdownMenu from "../DropdownMenu";
 import RenameDialog from "../RenameDialog";
-import { useAppTheme, FUTURE_OPACITY } from "../../Model/Theme";
+import { useAppTheme, useThemePalette, FUTURE_OPACITY } from "../../Model/Theme";
 import FlatListChart, { BarChart, BoxChart, barBoundingBox, ViewDimensions } from "../Chart/FlatListChart";
 import Animated, { FadeInUp, FadeOutUp } from "react-native-reanimated";
 import { renderLongFormValue, isSummable } from "../../Model/Unit";
@@ -123,6 +126,10 @@ const ActivityGraph = ({
   const binningOptions = Object.entries(binningLabels).map(([key, label]) => ({ key, label }));
 
   const graphTypes = activity.unit.type === "none" ? ["bar-count", "bar-daily-mean"] : ["box", "bar-count", "bar-sum"];
+  const palette = useThemePalette();
+  // Box plots aren't colored, so they show neither the button nor a legend
+  const colorable = graph.graphType !== "box" && activity.tagGroups.length > 0;
+  const legendGroup = colorable ? (activity.tagGroups.find((group) => group.uuid === graph.colorGroup) ?? null) : null;
 
   return (
     <View style={styles.container}>
@@ -143,6 +150,7 @@ const ActivityGraph = ({
           theme={theme}
         />
       </View>
+      {legendGroup !== null && <ColorLegend group={legendGroup} palette={palette} theme={theme} />}
       <View
         key="menusRow"
         style={{ flexDirection: "row", justifyContent: "center", alignItems: "center", flexWrap: "wrap" }}
@@ -155,6 +163,15 @@ const ActivityGraph = ({
             navigation.navigate("EditFilter", { activityUuid, target: { type: "graph", index: graphIndex } })
           }
         />
+        {/* Coloring by a tag group */}
+        {colorable && (
+          <ColoringButton
+            groups={activity.tagGroups}
+            colorGroup={graph.colorGroup}
+            onChange={(colorGroup) => setActivityGraph(activityUuid, graphIndex, { ...graph, colorGroup })}
+            theme={theme}
+          />
+        )}
         {/* Binning menu */}
         <DropdownMenu
           options={binningOptions}
@@ -411,6 +428,7 @@ const linearRegression = (values: { x: number; y: number }[]) => {
 
 const ActivityChart = ({ height, graph, dataPoints, activityUnit, tagGroups, weekStart, theme }: ActivityChart) => {
   const windowDimensions = useWindowDimensions();
+  const palette = useThemePalette();
   const today = useToday();
 
   // Every item is stamped with its first day, so one starting after today has not begun
@@ -419,14 +437,28 @@ const ActivityChart = ({ height, graph, dataPoints, activityUnit, tagGroups, wee
 
   const [selectedRange, setSelectedRange] = useState<{ min: number; max: number } | null>(null);
 
-  const filteredValues: { date: ISODate; value: number }[] = dataPoints
+  const filteredValues: { date: ISODate; value: number; tags?: TagName[] }[] = dataPoints
     .map((dp: DataPoint) => ({
       date: dp.date,
       value: extractValue(dp, graph.filter, graph.subUnit, { unit: activityUnit, tagGroups }),
+      tags: dp.tags,
     }))
-    .filter((x) => x.value !== null) as { date: ISODate; value: number }[];
+    .filter((x) => x.value !== null) as { date: ISODate; value: number; tags?: TagName[] }[];
 
-  let items: { day: D.Day; values: any[]; nDays: number; dayIndex?: number }[];
+  // Bars split by the tags of the coloring group; box plots ignore it
+  const colorGroup =
+    graph.graphType === "box" ? null : (tagGroups.find((group) => group.uuid === graph.colorGroup) ?? null);
+  const colorHow = colorHowOfGraph(graph.graphType);
+  const segments = (item: { values: number[]; tags: (TagName[] | undefined)[] }) =>
+    colorGroup === null
+      ? undefined
+      : colorShares(
+          item.values.map((value, i) => ({ value, tags: item.tags[i] })),
+          colorGroup,
+          colorHow,
+        ).map(({ tag, share }) => ({ share, color: shareColor(tag, colorGroup, palette, theme) }));
+
+  let items: { day: D.Day; values: any[]; tags: (TagName[] | undefined)[]; nDays: number; dayIndex?: number }[];
   if (graph.binSize === "point") {
     items = [];
     let dayIndex = 0;
@@ -441,6 +473,7 @@ const ActivityChart = ({ height, graph, dataPoints, activityUnit, tagGroups, wee
       items.push({
         day: dayFromISO(filteredValues[i].date),
         values: [filteredValues[i].value],
+        tags: [filteredValues[i].tags],
         nDays: 1,
         dayIndex,
       });
@@ -548,6 +581,7 @@ const ActivityChart = ({ height, graph, dataPoints, activityUnit, tagGroups, wee
             color={theme.primary}
             fontScale={windowDimensions.fontScale}
             opacity={itemOpacity(item)}
+            segments={segments(item)}
           />
         </>
       );

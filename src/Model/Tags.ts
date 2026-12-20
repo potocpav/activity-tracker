@@ -256,7 +256,16 @@ export const applyTagGroups = (activity: ActivityType, edited: SetTagGroup[], en
       rename,
     ),
   );
-  return { activity: updated, removedTagUuids: resolved.removedUuids, conflicts, clearedFilters };
+  // Coloring by a group that is gone falls back to the plain fill; a changed group keeps it
+  const kept = new Set(groups.map((group) => group.uuid));
+  const recolor = <C extends { colorGroup: string | null }>(item: C): C =>
+    item.colorGroup !== null && !kept.has(item.colorGroup) ? { ...item, colorGroup: null } : item;
+  const recolored = {
+    ...updated,
+    calendars: updated.calendars.map(recolor),
+    graphs: updated.graphs.map(recolor),
+  };
+  return { activity: recolored, removedTagUuids: resolved.removedUuids, conflicts, clearedFilters };
 };
 
 /** A copy of tag groups with new uuids, and the old-to-new group uuid map for its filters */

@@ -172,8 +172,16 @@ export const copyWithNewUuids = <A extends NewActivity>(activity: A, env: Env): 
     dataPoints: activity.dataPoints.map((dp) => ({ ...dp, uuid: env.newUuid() })),
     tagGroups: groups,
     stats: activity.stats.map((stat) => ({ ...stat, filter: regroup(stat.filter) })),
-    calendars: activity.calendars.map((calendar) => ({ ...calendar, filter: regroup(calendar.filter) })),
-    graphs: activity.graphs.map((graph) => ({ ...graph, filter: regroup(graph.filter) })),
+    calendars: activity.calendars.map((calendar) => ({
+      ...calendar,
+      filter: regroup(calendar.filter),
+      colorGroup: calendar.colorGroup === null ? null : (groupUuids.get(calendar.colorGroup) ?? null),
+    })),
+    graphs: activity.graphs.map((graph) => ({
+      ...graph,
+      filter: regroup(graph.filter),
+      colorGroup: graph.colorGroup === null ? null : (groupUuids.get(graph.colorGroup) ?? null),
+    })),
     dataFilter: regroup(activity.dataFilter),
   };
 };

@@ -185,6 +185,8 @@ export type CalendarProps = {
   value: StatValue;
   filter: PointFilter;
   subUnit: string | null;
+  /** The tag group whose tags color the days, or null for the plain fill */
+  colorGroup: string | null;
 };
 
 //TODO: remove line-mean, or implement it
@@ -203,6 +205,8 @@ export type GraphProps = {
   subUnit: string | null;
   graphType: GraphType;
   binSize: BinSize;
+  /** The tag group whose tags color the bars, or null for plain bars; ignored by box plots */
+  colorGroup: string | null;
 };
 
 /** A `>=` / `<=` bound on one of an activity's values. A null end is unbounded. */

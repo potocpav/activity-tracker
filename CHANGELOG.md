@@ -16,7 +16,7 @@
   - [ ] Drag-drop across multiple tab rows.
   - [x] Drag-drop the tag rows themeslves.
   - [x] Merge tag row buttons visually
-  - [ ] Tag colors in calendar/graph option
+  - [x] Tag colors in calendar/graph option
 - [ ] Persistent timers as notifications
   - [ ] Show running timers on activity screen
 - [ ] Performance improvements
@@ -33,6 +33,11 @@
   - [ ] Opening data list from calendar opens an empty data screen
 
 # Changelog
+
+### 4.1.0 (In Progress)
+
+- Color calendar days and graph bars by the tags of a tag group, in proportion to each tag's part of the value, with a legend
+- In filters, a single-tag group's "None" option reads "Not"
 
 ### 4.0.0 (2026-12-19)
 

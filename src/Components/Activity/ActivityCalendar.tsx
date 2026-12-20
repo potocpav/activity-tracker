@@ -7,7 +7,8 @@ import { isPointFilterActive } from "../../Model/Filter";
 import Calendar from "../Calendar";
 import ValueMenu from "../ValueMenu";
 import SubUnitMenu from "../SubUnitMenu";
-import { useAppTheme } from "../../Model/Theme";
+import { useAppTheme, useThemePalette } from "../../Model/Theme";
+import { ColorLegend, ColoringButton } from "../TagColoring";
 import Hint from "../Hint";
 import RenameDialog from "../RenameDialog";
 import { Button, ButtonRow } from "../Element";
@@ -36,6 +37,8 @@ const ActivityCalendar = ({ navigation, activityUuid, calendarIndex }: ActivityC
   const [calendarDialogNameInput, setCalendarDialogNameInput] = useState(calendar.label);
 
   const subUnitNames = activity.unit.type === "multiple" ? activity.unit.values.map((u) => u.name) : null;
+  const palette = useThemePalette();
+  const colorGroup = activity.tagGroups.find((group) => group.uuid === calendar.colorGroup) ?? null;
 
   if (!activity) {
     return <Text>Activity not found</Text>;
@@ -57,6 +60,7 @@ const ActivityCalendar = ({ navigation, activityUuid, calendarIndex }: ActivityC
         {calendarIndex === 0 && activity.dataPoints.length > 20 && <Hint hint="rename_calendar" />}
         <Calendar navigation={navigation} activityUuid={activityUuid} calendarIndex={calendarIndex} />
       </View>
+      {colorGroup !== null && <ColorLegend group={colorGroup} palette={palette} theme={theme} />}
       {calendarIndex === 0 && activity.dataPoints.length > 0 && <Hint hint="calendar_introduction" />}
       {calendarIndex === 0 && activity.unit.type === "none" && activity.dataPoints.length > 10 && (
         <Hint hint="quick_check_daily_activity" />
@@ -69,6 +73,14 @@ const ActivityCalendar = ({ navigation, activityUuid, calendarIndex }: ActivityC
             navigation.navigate("EditFilter", { activityUuid, target: { type: "calendar", index: calendarIndex } })
           }
         />
+        {activity.tagGroups.length > 0 && (
+          <ColoringButton
+            groups={activity.tagGroups}
+            colorGroup={calendar.colorGroup}
+            onChange={(colorGroup) => setActivityCalendar(activityUuid, calendarIndex, { ...calendar, colorGroup })}
+            theme={theme}
+          />
+        )}
         {/* SubUnit menu */}
         <SubUnitMenu
           subUnitNames={subUnitNames}

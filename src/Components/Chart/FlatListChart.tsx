@@ -287,6 +287,7 @@ export const BarChart = ({
   color,
   fontScale,
   opacity = 1,
+  segments,
 }: {
   view: ViewDimensions;
   value: number | null;
@@ -294,10 +295,14 @@ export const BarChart = ({
   color: string;
   fontScale: number;
   opacity?: number;
+  // The bar split into stacked parts, from zero outward, which add up to `value`
+  segments?: { share: number; color: string }[];
 }) => {
   let barWidth = view.width * 0.6;
   let belowZero = value !== null && value < 0;
   let labelOffset = belowZero ? 0 : 13 * fontScale;
+  const radius = vec(barWidth / 3, barWidth / 3);
+  const square = vec(0, 0);
 
   return (
     value !== null && (
@@ -321,8 +326,35 @@ export const BarChart = ({
               bottomRight: belowZero ? vec(barWidth / 3, barWidth / 3) : vec(0, 0),
               bottomLeft: belowZero ? vec(barWidth / 3, barWidth / 3) : vec(0, 0),
             }}
-            color={color}
+            color={segments === undefined || segments.length === 0 ? color : "transparent"}
           />
+          {value !== null &&
+            segments !== undefined &&
+            segments.length > 0 &&
+            (() => {
+              // Each part from where the last ended; only the outermost keeps the rounded end
+              let from = 0;
+              return segments.map((segment, i) => {
+                const to = from + segment.share * value;
+                const top = Math.min(view.yToPx(from), view.yToPx(to));
+                const height = Math.abs(view.yToPx(to) - view.yToPx(from));
+                const outer = i === segments.length - 1;
+                from = to;
+                return (
+                  <RoundedRect
+                    key={i}
+                    rect={{
+                      rect: { x: (view.width - barWidth) / 2, y: top, width: barWidth, height },
+                      topLeft: outer && !belowZero ? radius : square,
+                      topRight: outer && !belowZero ? radius : square,
+                      bottomRight: outer && belowZero ? radius : square,
+                      bottomLeft: outer && belowZero ? radius : square,
+                    }}
+                    color={segment.color}
+                  />
+                );
+              });
+            })()}
         </Canvas>
       </Fragment>
     )

@@ -6,6 +6,7 @@ import {
   StatValue,
   Stat,
   ActivityType,
+  TagName,
   WeekStart,
   BinnableSize,
   DataFilter,
@@ -323,11 +324,12 @@ export const findZeroSlice = (data: any[], cmp: (x: any) => number): [number, nu
 };
 
 /** One bin of a time series: the days it spans, and the values that fell in it */
-export type Bin = { day: D.Day; nDays: number; values: any[] };
+// `tags` runs alongside `values`: the tags of the point each value came from
+export type Bin = { day: D.Day; nDays: number; values: any[]; tags: (TagName[] | undefined)[] };
 
 export const binTimeSeries = (
   binSize: BinnableSize,
-  dataPoints: { date: ISODate; value: number }[],
+  dataPoints: { date: ISODate; value: number; tags?: TagName[] }[],
   weekStart: WeekStart,
 ): Bin[] => {
   // A day that is not definite has no calendar position: every bin boundary taken
@@ -335,14 +337,19 @@ export const binTimeSeries = (
   // and never advance. Stored dates are meant to be `YYYY-MM-DD`, but a malformed one
   // reads back as the far past, so drop those points rather than hang on them.
   const points = dataPoints
-    .map((dp) => ({ day: dayFromISO(dp.date), value: dp.value }))
+    .map((dp) => ({ day: dayFromISO(dp.date), value: dp.value, tags: dp.tags }))
     .filter((dp) => D.isDefinite(dp.day));
   if (points.length === 0) {
     return [];
   }
   const origin = points[0].day;
   const start = (i: number) => binStart(binSize, origin, i, weekStart);
-  const bin = (i: number): Bin => ({ day: start(i), nDays: D.daysBetween(start(i), start(i + 1)), values: [] });
+  const bin = (i: number): Bin => ({
+    day: start(i),
+    nDays: D.daysBetween(start(i), start(i + 1)),
+    values: [],
+    tags: [],
+  });
 
   const bins: Bin[] = [bin(0)];
   let binIx = 0;
@@ -352,6 +359,7 @@ export const binTimeSeries = (
       bins.push(bin(binIx));
     }
     bins[bins.length - 1].values.push(dp.value);
+    bins[bins.length - 1].tags.push(dp.tags);
   }
   // pad till today
   const today = appToday();

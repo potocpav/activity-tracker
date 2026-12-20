@@ -54,6 +54,7 @@ export const defaultCalendar = (unit: Unit): CalendarProps => {
     value: unit.type === "none" ? "n_points" : "mean",
     subUnit: firstSubUnitName(unit),
     filter: emptyPointFilter(),
+    colorGroup: null,
   };
 };
 
@@ -64,6 +65,7 @@ export const defaultGraphs = (unit: Unit): GraphProps[] => {
         label: "Graph",
         subUnit: null,
         filter: emptyPointFilter(),
+        colorGroup: null,
         graphType: "bar-count",
         binSize: "week",
       },
@@ -74,6 +76,7 @@ export const defaultGraphs = (unit: Unit): GraphProps[] => {
         label: "Graph",
         subUnit: firstSubUnitName(unit),
         filter: emptyPointFilter(),
+        colorGroup: null,
         graphType: "box",
         binSize: "week",
       },
@@ -81,6 +84,7 @@ export const defaultGraphs = (unit: Unit): GraphProps[] => {
         label: "Counts",
         subUnit: firstSubUnitName(unit),
         filter: emptyPointFilter(),
+        colorGroup: null,
         graphType: "bar-count",
         binSize: "week",
       },
@@ -94,6 +98,7 @@ export const defaultBleScaleGraphs = (unit: Unit): GraphProps[] => {
       label: "Measurements",
       subUnit: firstSubUnitName(unit),
       filter: emptyPointFilter(),
+      colorGroup: null,
       graphType: "bar-sum",
       binSize: "point",
     },
@@ -101,6 +106,7 @@ export const defaultBleScaleGraphs = (unit: Unit): GraphProps[] => {
       label: "Daily stats",
       subUnit: firstSubUnitName(unit),
       filter: emptyPointFilter(),
+      colorGroup: null,
       graphType: "box",
       binSize: "day",
     },
@@ -127,6 +133,7 @@ export const calendarFromFilter = (unit: Unit, filter: PointFilter, subUnit: str
   label: "Filtered",
   subUnit: subUnitFor(unit, subUnit),
   filter,
+  colorGroup: null,
 });
 
 export const graphFromFilter = (unit: Unit, filter: PointFilter, subUnit: string | null): GraphProps => ({
@@ -134,4 +141,5 @@ export const graphFromFilter = (unit: Unit, filter: PointFilter, subUnit: string
   label: "Filtered",
   subUnit: subUnitFor(unit, subUnit),
   filter,
+  colorGroup: null,
 });
