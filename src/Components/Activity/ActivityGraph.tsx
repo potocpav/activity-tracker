@@ -582,6 +582,8 @@ const ActivityChart = ({ height, graph, dataPoints, activityUnit, tagGroups, wee
             fontScale={windowDimensions.fontScale}
             opacity={itemOpacity(item)}
             segments={segments(item)}
+            // A colored bar is many colors, so its total is neutral
+            labelColor={colorGroup === null ? theme.primary : theme.onSurface}
           />
         </>
       );

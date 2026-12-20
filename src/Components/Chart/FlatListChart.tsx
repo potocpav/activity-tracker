@@ -288,6 +288,7 @@ export const BarChart = ({
   fontScale,
   opacity = 1,
   segments,
+  labelColor = color,
 }: {
   view: ViewDimensions;
   value: number | null;
@@ -297,6 +298,8 @@ export const BarChart = ({
   opacity?: number;
   // The bar split into stacked parts, from zero outward, which add up to `value`
   segments?: { share: number; color: string }[];
+  // The total's color, when the bar's own color doesn't stand for it
+  labelColor?: string;
 }) => {
   let barWidth = view.width * 0.6;
   let belowZero = value !== null && value < 0;
@@ -308,7 +311,7 @@ export const BarChart = ({
     value !== null && (
       <Fragment key="data view">
         <View key="value text" style={{ top: view.yToPx(value) - labelOffset, alignItems: "center", opacity }}>
-          <Text style={{ fontSize: 9, color: color }} numberOfLines={1} adjustsFontSizeToFit>
+          <Text style={{ fontSize: 9, color: labelColor }} numberOfLines={1} adjustsFontSizeToFit>
             {renderShortFormValue(value, unit)}
           </Text>
         </View>
