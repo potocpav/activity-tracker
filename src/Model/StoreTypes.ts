@@ -1,11 +1,25 @@
 import { Device, Subscription } from "react-native-ble-plx";
 import * as D from "./Date";
 
+/**
+ * The stored data, as exported files hold it too. Exports describe these types briefly in
+ * their `_format` block (`Model/BackupFormat`) and link here for the details.
+ */
+
+/**
+ * What an activity's data points record: nothing but the day ("none"), one value, or
+ * several named values ("multiple"), each in a sub-unit.
+ */
 export type Unit =
   | { type: "none" }
   | { type: "single"; unit: SubUnit }
   | { type: "multiple"; values: { name: string; unit: SubUnit }[] };
 
+/**
+ * How a value is measured, and so how it is entered and shown. Every value is stored as a
+ * plain number: times in hours (decimal) or seconds, climbing grades as numbers that grow
+ * with difficulty, ratings as the number of their step on the scale (see `Model/Unit`).
+ */
 export type SubUnit =
   | {
       type: "count";
@@ -115,11 +129,15 @@ export type TagName = string;
  */
 export type ISODate = string;
 
+/** One record of an activity. An activity keeps its data points sorted by date. */
 export type DataPoint = {
   uuid: string;
+  // The local day it happened on; no time of day is kept
   date: ISODate;
+  // Absent for a "none" unit; a number for "single"; for "multiple", numbers by value name, any of them missing
   value?: number | Record<string, number>;
   note?: string;
+  // Names of the activity's tags, at most one from each tag group
   tags?: TagName[];
 };
 
