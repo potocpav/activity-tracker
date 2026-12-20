@@ -127,9 +127,6 @@ const ExportData = ({ navigation }: { navigation: any }) => {
               <Text style={styles.description}>
                 {chosen.length} of {rows.length} selected
               </Text>
-              {lockedHidden && isAnyLocked && (
-                <Text style={styles.description}>Locked activities show once unlocked with the lock above.</Text>
-              )}
             </View>
             {rows.length > 0 && (
               <Fragment>
