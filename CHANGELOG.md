@@ -24,17 +24,25 @@
 
 ### 4.1.0 (In Progress)
 
-- Color calendar days and graph bars by the tags of a tag group, in proportion to each tag's part of the value, with a legend
+#### Major
+
+- New period editor for stats and the data list: days, weeks, months, quarters or years, counted from today ("Last month", "In 2 weeks") or fixed ("June 2026"), or a range from one to another. Drag sideways over a period to move it quickly
+- Color calendar days and graph bars by the tags of a tag group, with a legend
+- Analyse or edit your data in an AI chat: export activities, let the chat work on them, and bring the result back. See the FAQ
+- Settings sorted into Data (Export Data, Import from File, Import from Clipboard) and Backup (Data Backup, Restore from Backup, Import from Loop Habit Tracker). Export Data lets you pick which activities to share
+- No more lost edits: leaving a data point with unsaved changes asks first, and anything left unsaved (say, when the app closes) waits as a draft on the activity screen
+
+#### Minor
+
+- A calendar day, a graph selection ("Show points") and "Show data" open the data list with just those points, leaving the data list's own filter as it was
+- Export CSV names each column with its unit, writes climbing grades as you know them, and adds notes, rating labels and tags
+- Share a single activity from its ⋯ menu with Share JSON
+- Open exported files with Activities, or share files and text to it from other apps
+- Importing fixes small mistakes in edited files and tells you what it fixed
+- Pick activities tab by tab when exporting or restoring
+- "Export locked activities" is now "Backup locked activities". Export Data lists locked activities once unlocked
+- On Android 13 and newer, screenshots work while locked activities are unlocked; the app switcher still hides them
 - In filters, a single-tag group's "None" option reads "Not"
-- New period editor for stats and the data list: all time or the last active day, or days, weeks, months, quarters or years, either relative to today (Last month, In 2 weeks) or absolute (June 2026), optionally from one to another; drag sideways over a period to scroll it
-- A calendar day, a graph selection ("Show points"), a tag conflict and "Show data" open the data list with their own filter, leaving the data list's saved filter alone
-- Leaving the data point editor with changes asks to discard them. Unsaved input left behind otherwise (e.g. the app killed) is kept as a draft, up to 5 per activity, shown on the activity screen to open again or delete
-- Export CSV has a single header row naming each value with its unit, climbing grades as written and as numbers, rating labels, notes, and a column per tag group
-- Exported files describe their own format, so AI chats can read and edit them; see the FAQ
-- Settings: Export Data picks the activities (and settings) to export; Data Backup saves everything (locked activities as the renamed "Backup locked activities" setting says); Import from File and Import from Clipboard bring edited data back through the Restore Backup screen
-- Share an activity as JSON from its ⋯ menu
-- Open or share JSON files and text to Activities from other apps
-- Importing fixes small slips in edited files (unknown fields, missing uuids, stray tags, hex colors) and lists what it fixed
 
 ### 4.0.0 (2026-12-19)
 
