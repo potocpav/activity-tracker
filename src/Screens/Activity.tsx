@@ -12,6 +12,7 @@ import * as Sharing from "expo-sharing";
 import { useAppTheme } from "../Model/Theme";
 import { SystemBars } from "../Components/SystemBars";
 import Hint from "../Components/Hint";
+import DraftNotes from "../Components/DraftNotes";
 import { BleScaleIcon, ButtonRow, DotsIconButton, EditIconButton, PlusIconButton, Button } from "../Components/Element";
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { useToday } from "../Model/useToday";
@@ -233,6 +234,7 @@ const ActivityInner: React.FC<{
           />
         </Menu>
       </View>
+      <DraftNotes activity={activity} navigation={navigation} theme={theme} />
       {activity.dataPoints.length === 0 && <Hint hint="add_data_point" />}
       <ActivitySummary
         activityUuid={activityUuid}

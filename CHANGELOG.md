@@ -1,22 +1,9 @@
 # Planned features
 
-- [x] Improve multiple acitivity screens
-  - [x] Remove wing tabs when no activities exist
-  - [x] Navigate to the new tab on Loop Habits import
-- [x] Data list filtering and sorting
-  - [x] Re-use the same filtering and sorting for stats, with relevant limitations
-  - [x] Re-use the same filtering and sorting for graphs, with relevant limitations
-  - [x] Re-use the same filtering and sorting for calendars, with relevant limitations
-  - [x] Fix greater-equal constraint not working properly. Some equal values are not displayed.
 - [ ] Handle large number of data points
   - [x] Bulk selection
   - [ ] Bulk editing
   - [ ] Bulk deletion
-- [x] Tag groups to support mutually exclusive tags.
-  - [ ] Drag-drop across multiple tab rows.
-  - [x] Drag-drop the tag rows themeslves.
-  - [x] Merge tag row buttons visually
-  - [x] Tag colors in calendar/graph option
 - [ ] Persistent timers as notifications
   - [ ] Show running timers on activity screen
 - [ ] Performance improvements
@@ -28,7 +15,7 @@
   - [ ] Unit conversions: kg <-> lbs, etc. This could include the ability to input values in different units - useful for climbing grades.
   - [ ] Desktop shortcuts for activities
   - [ ] Show stars in calendar instead of numbers for star ratings
-  - [ ] Allow opening data list from graph by a link in the stats overlay
+  - [x] Allow opening data list from graph by a link in the stats overlay
 - [ ] Bugs
   - [ ] Opening data list from calendar opens an empty data screen
 
@@ -38,6 +25,9 @@
 
 - Color calendar days and graph bars by the tags of a tag group, in proportion to each tag's part of the value, with a legend
 - In filters, a single-tag group's "None" option reads "Not"
+- New period editor for stats and the data list: all time or the last active day, or days, weeks, months, quarters or years, either relative to today (Last month, In 2 weeks) or absolute (June 2026), optionally from one to another; drag sideways over a period to scroll it
+- A calendar day, a graph selection ("Show points"), a tag conflict and "Show data" open the data list with their own filter, leaving the data list's saved filter alone
+- Leaving the data point editor with changes asks to discard them. Unsaved input left behind otherwise (e.g. the app killed) is kept as a draft, up to 5 per activity, shown on the activity screen to open again or delete
 
 ### 4.0.0 (2026-12-19)
 

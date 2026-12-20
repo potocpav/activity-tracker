@@ -8,6 +8,7 @@ import {
   Pressable,
   KeyboardAvoidingView,
   TextInput,
+  Alert,
 } from "react-native";
 import TextField from "../Components/TextField";
 import { ActivityType, dayToISO, DataPoint, dayFromISO, SubUnit, ISODate, State } from "../Model/StoreTypes";
@@ -30,7 +31,8 @@ import * as Crypto from "expo-crypto";
 import { useToday } from "../Model/useToday";
 import { withActivityLock } from "../Components/LockedActivity";
 import { areUnitsEqual } from "../Model/Unit";
-import { InputData, DraftInput, draftKey, sameInput } from "../Model/EditDraft";
+import { InputData, DraftInput, draftKey, draftTarget, sameInput } from "../Model/EditDraft";
+import { usePreventRemove } from "@react-navigation/native";
 import useEditDraftStore from "../Model/EditDraftStore";
 
 type EditDataPointProps = {
@@ -48,7 +50,16 @@ const singleValueOrNull = (values: any[]): any | null => {
 };
 
 const EditDataPoint: FC<EditDataPointProps> = ({ navigation, route }) => {
-  const { activityUuid, inputData }: { activityUuid: string; inputData: InputData } = route.params;
+  const {
+    activityUuid,
+    inputData,
+    draftKey: reopenedKey,
+  }: {
+    activityUuid: string;
+    inputData: InputData;
+    // Set when the activity screen reopens a draft: its key, which the target may no longer match
+    draftKey?: string;
+  } = route.params;
   const activity: ActivityType = useStore((state: State) => state.activities[activityUuid]);
   const theme = useAppTheme(activity.color);
   const styles = getStyles(theme);
@@ -65,11 +76,8 @@ const EditDataPoint: FC<EditDataPointProps> = ({ navigation, route }) => {
 
   // Unsaved input left behind on this very screen (the app was killed, or the activity
   // locked up), taken over once, on mount.
-  const key = draftKey(activity.uuid, inputData);
-  const [restored] = useState(() => {
-    const draft = useEditDraftStore.getState().draft;
-    return draft?.key === key ? draft : null;
-  });
+  const key = reopenedKey ?? draftKey(activity.uuid, inputData);
+  const [restored] = useState(() => useEditDraftStore.getState().drafts[key] ?? null);
   const restoredValues = restored !== null && areUnitsEqual(restored.unit, activity.unit) ? restored.values : null;
 
   const date: ISODate | null = singleValueOrNull(dataPoints.map((dp) => dp.date));
@@ -161,9 +169,9 @@ const EditDataPoint: FC<EditDataPointProps> = ({ navigation, route }) => {
   }
 
   // Keep the input as a draft, so it survives the screen going away without being saved
-  // (the app killed, or a locked activity locking up). There is a single draft: whatever
-  // edit screen was changed last overwrites it. Written on every change: when the app is
-  // backgrounded, a locked activity unmounts this screen before anything else could get to it.
+  // (the app killed, or a locked activity locking up). Each edit target has its own, and
+  // the activity screen lists them. Written on every change: when the app is backgrounded,
+  // a locked activity unmounts this screen before anything else could get to it.
   // Input that is as the screen opened is not worth restoring, so it leaves no draft.
   const setDraft = useEditDraftStore((state) => state.setDraft);
   const clearDraft = useEditDraftStore((state) => state.clearDraft);
@@ -186,9 +194,46 @@ const EditDataPoint: FC<EditDataPointProps> = ({ navigation, route }) => {
     if (sameInput(input, initialInput)) {
       clearDraft(key);
     } else {
-      setDraft({ ...input, key, unit: activity.unit });
+      setDraft({
+        ...input,
+        key,
+        activityUuid: activity.uuid,
+        // A reopened draft keeps the target it was started on
+        target: restored?.target ?? draftTarget(inputData),
+        savedAt: Date.now(),
+        unit: activity.unit,
+      });
     }
   }, [key, activity.unit, inputDay, inputNote, inputTags, ...inputValues.map((v) => v.value[0])]);
+
+  // Leaving on purpose with changes asks to discard them, rather than leaving a draft.
+  // Saving, deleting and duplicating leave without asking.
+  const leaving = useRef(false);
+  const changed = !sameInput(input, initialInput);
+  usePreventRemove(changed, ({ data }) => {
+    if (leaving.current) {
+      navigation.dispatch(data.action);
+      return;
+    }
+    Alert.alert(
+      "Discard changes?",
+      inputData.type === "new" ? "The new data point will not be saved." : "Your changes will not be saved.",
+      [
+        { text: "Keep editing", style: "cancel" },
+        {
+          text: "Discard",
+          style: "destructive",
+          onPress: () => {
+            clearDraft(key);
+            leaving.current = true;
+            navigation.dispatch(data.action);
+          },
+        },
+      ],
+      // Back closes the dialog and keeps editing
+      { cancelable: true },
+    );
+  });
 
   React.useEffect(() => {
     if (restored !== null && !sameInput(input, initialInput)) {
@@ -202,6 +247,7 @@ const EditDataPoint: FC<EditDataPointProps> = ({ navigation, route }) => {
       dataPoints.map((dp) => dp.uuid),
     );
     clearDraft(key);
+    leaving.current = true;
     navigation.goBack();
   };
 
@@ -277,6 +323,7 @@ const EditDataPoint: FC<EditDataPointProps> = ({ navigation, route }) => {
     );
     // Saved, so there is nothing left to restore
     clearDraft(key);
+    leaving.current = true;
     return { index: newIndex, dataPoint: newPoint };
   };
 
