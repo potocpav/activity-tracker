@@ -13,7 +13,6 @@ import { activityCsv, csvFileName, fileSlug } from "../Model/Csv";
 import { exportFile } from "../Model/BackupFormat";
 import { appVersion, shareFile, shareJson } from "../Model/DataFiles";
 import { version } from "../Model/Migrations";
-import DraftNotes from "../Components/DraftNotes";
 import { BleScaleIcon, ButtonRow, DotsIconButton, EditIconButton, PlusIconButton, Button } from "../Components/Element";
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { useToday } from "../Model/useToday";
@@ -192,7 +191,6 @@ const ActivityInner: React.FC<{
           />
         </Menu>
       </View>
-      <DraftNotes activity={activity} navigation={navigation} theme={theme} />
       {activity.dataPoints.length === 0 && <Hint hint="add_data_point" />}
       <ActivitySummary
         activityUuid={activityUuid}

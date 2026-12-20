@@ -10,6 +10,7 @@ import StatView from "../Components/StatView";
 import { useAppTheme, useThemePalette } from "../Model/Theme";
 import Animated, { LinearTransition } from "react-native-reanimated";
 import Hint from "../Components/Hint";
+import DraftNotes from "../Components/DraftNotes";
 import { Divider } from "../Components/Element";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -67,6 +68,8 @@ const ActivitySummary = ({
               )}
             </View>
           </Fragment>
+
+          <DraftNotes activity={activity} navigation={navigation} theme={theme} />
 
           <Fragment>
             <View>
