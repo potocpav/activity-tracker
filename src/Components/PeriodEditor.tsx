@@ -13,6 +13,7 @@ import {
   changeUnit,
   dateRangeLabel,
   dragSteps,
+  addEnd,
   dropEnd,
   isUnitPeriod,
   periodEnds,
@@ -110,20 +111,27 @@ const Stepper = ({
   label,
   text,
   onStep,
+  onDragStep,
+  onDragEnd,
   onPressText,
   theme,
 }: {
   label: string | null;
   text: string;
   onStep: (n: number) => void;
+  // While dragging, steps only show; the period changes when the finger lifts
+  onDragStep: (n: number) => void;
+  onDragEnd: () => void;
   onPressText: (() => void) | null;
   theme: Theme;
 }) => {
   const lastX = React.useRef(0);
   const carry = React.useRef(0);
   // The gesture keeps the callbacks it was made with; this one always steps the latest period
-  const onStepRef = React.useRef(onStep);
-  onStepRef.current = onStep;
+  const onStepRef = React.useRef(onDragStep);
+  onStepRef.current = onDragStep;
+  const onEndRef = React.useRef(onDragEnd);
+  onEndRef.current = onDragEnd;
   const onDragStart = (x: number) => {
     lastX.current = x;
     carry.current = 0;
@@ -140,6 +148,7 @@ const Stepper = ({
     failOffsetY: [-12, 12],
     onActivate: (e) => onDragStart(e.translationX),
     onUpdate: (e) => onDragMove(e.translationX, e.velocityX),
+    onFinalize: () => onEndRef.current(),
   });
 
   const textView = (
@@ -240,7 +249,7 @@ const UnitGridDialog = ({
  * calendar units, either relative to today or absolute. See `Model/Period`.
  */
 const PeriodEditor = ({
-  period,
+  period: committed,
   onChange,
   today,
   weekStart,
@@ -252,6 +261,10 @@ const PeriodEditor = ({
   weekStart: WeekStart;
   theme: Theme;
 }) => {
+  // A drag in progress shows here only: changing the screen's filter on every step makes
+  // the whole screen render each time, which is what made dragging lag
+  const [dragged, setDragged] = React.useState<UnitPeriod | null>(null);
+  const period = dragged ?? committed;
   const mode: Mode = isUnitPeriod(period) ? period.type : "all";
   // Steps can come faster than renders while dragging, so each one starts from the last
   const latest = React.useRef(period);
@@ -308,12 +321,17 @@ const PeriodEditor = ({
   const endText = (end: PeriodEnd): string =>
     period.type === "relative" ? relativeLabel(period.unit, period[end]) : unitLabel(end === "from" ? fromUnit : toUnit);
 
-  const step = (end: PeriodEnd | null, n: number) => {
+  const step = (end: PeriodEnd | null, n: number, dragging: boolean) => {
     const current = latest.current;
     if (!isUnitPeriod(current)) return;
     const next = end === null ? stepBoth(current, n, weekStart) : stepEnd(current, end, n, weekStart);
     latest.current = next;
-    onChange(next);
+    if (dragging) setDragged(next);
+    else onChange(next);
+  };
+  const endDrag = () => {
+    if (latest.current !== committed) onChange(latest.current);
+    setDragged(null);
   };
 
   const pickDay = (end: PeriodEnd, absolute: AbsolutePeriod) => {
@@ -360,12 +378,17 @@ const PeriodEditor = ({
         strong={false}
       />
       <View style={{ gap: 10 }}>
+        <Text style={{ color: theme.onSurfaceVariant, fontSize: 12, opacity: 0.8, textAlign: "center" }}>
+          Drag sideways to scroll
+        </Text>
         {ends.map((end) => (
           <Stepper
             key={end}
             label={showUntil ? (end === "from" ? "From" : "To") : null}
             text={endText(end)}
-            onStep={(n) => step(showUntil ? end : null, n)}
+            onStep={(n) => step(showUntil ? end : null, n, false)}
+            onDragStep={(n) => step(showUntil ? end : null, n, true)}
+            onDragEnd={endDrag}
             onPressText={onPressText(end)}
             theme={theme}
           />
@@ -374,7 +397,7 @@ const PeriodEditor = ({
       <View style={{ alignItems: "center", gap: 4 }}>
         <Pressable
           onPress={() => {
-            if (showUntil) onChange(dropEnd(period));
+            onChange(showUntil ? dropEnd(period) : addEnd(period, today, weekStart));
             setShowUntil(!showUntil);
           }}
           accessibilityRole="button"
@@ -385,7 +408,6 @@ const PeriodEditor = ({
           </Text>
         </Pressable>
         <Text style={{ color: theme.onSurfaceVariant, fontSize: 13 }}>{dateRangeLabel(interval.lo, interval.hi)}</Text>
-        <Text style={{ color: theme.onSurfaceVariant, fontSize: 12, opacity: 0.8 }}>Drag sideways to scroll</Text>
       </View>
       {period.type === "absolute" && (period.unit === "month" || period.unit === "quarter") && (
         <UnitGridDialog

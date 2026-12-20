@@ -301,6 +301,16 @@ export const switchMode = (
 };
 
 /** The period cut down to its `from` unit, for when the editor drops the period's end */
+/**
+ * Opens a range from a single period: it runs to the unit holding today. A period in the
+ * future starts there too, so the range starts at today rather than ending before it starts.
+ */
+export const addEnd = (period: UnitPeriod, today: D.Day, weekStart: WeekStart): UnitPeriod => {
+  if (period.type === "relative") return { ...period, from: Math.min(period.from, 0), to: 0 };
+  const current = isoOf(D.firstDay(D.periodOf(period.unit, weekStart, today)));
+  return { ...period, from: period.from > current ? current : period.from, to: current };
+};
+
 export const dropEnd = (period: UnitPeriod): UnitPeriod => ({ ...period, to: period.from }) as UnitPeriod;
 
 // --- dragging --------------------------------------------------------------
