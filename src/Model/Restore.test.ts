@@ -200,12 +200,14 @@ describe("restorePlan", () => {
 
 describe("readBackup", () => {
   const identity = (json: any) => json;
+  let n = 0;
+  const gen = () => `gen${++n}`;
   const file = (extra: object = {}) => ({ version: 41, ...backup(), theme: "dark", ...extra });
 
   test("reads tabs, activities and settings, sorting points by date", () => {
     const shuffled = backup();
     shuffled.activities.b.dataPoints.reverse();
-    const { backup: read, problems } = R.readBackup(file(shuffled), 41, identity);
+    const { backup: read, problems } = R.readBackup(file(shuffled), 41, identity, gen);
     assert.deepEqual(problems, []);
     assert.deepEqual(read!.settings, { theme: "dark" });
     assert.deepEqual(
@@ -215,15 +217,15 @@ describe("readBackup", () => {
   });
 
   test("refuses a file without a version, or from a newer app", () => {
-    assert.equal(R.readBackup({}, 41, identity).backup, null);
-    assert.match(R.readBackup(file({ version: 42 }), 41, identity).problems[0], /newer version/);
+    assert.equal(R.readBackup({}, 41, identity, gen).backup, null);
+    assert.match(R.readBackup(file({ version: 42 }), 41, identity, gen).problems[0], /newer version/);
   });
 
   test("reports unreadable dates and activities without a tab", () => {
     const b = backup();
     b.activities.a.dataPoints = [point("yesterday")];
     b.activities.e = { ...b.activities.e, tabUuid: "gone" };
-    const { backup: read, problems } = R.readBackup(file(b), 41, identity);
+    const { backup: read, problems } = R.readBackup(file(b), 41, identity, gen);
     assert.equal(read, null);
     assert.equal(problems.length, 2);
   });

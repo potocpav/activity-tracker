@@ -4,6 +4,7 @@ import type { Model } from "./StoreOps.ts";
 import { deleteActivities } from "./StoreOps.ts";
 import { byOrder, keyBetween } from "./Order.ts";
 import { fromISODate } from "./Date.ts";
+import { checkImport } from "./ImportCheck.ts";
 
 /**
  * Restoring a backup, one whole activity at a time: a restored activity replaces the local
@@ -28,26 +29,46 @@ export type Settings = Partial<Pick<State, (typeof settingKeys)[number]>>;
 
 export type Backup = { model: Model; settings: Settings };
 
-/** Reads an exported file's JSON. Any problem means nothing can be restored from it. */
+export type ReadBackup = {
+  backup: Backup | null;
+  // Why nothing can be restored
+  problems: string[];
+  // What was fixed on the way in; restoring is still possible
+  warnings: string[];
+};
+
+/**
+ * Reads an exported file's JSON. Any problem means nothing can be restored from it;
+ * slips that can be fixed (see `checkImport`) are fixed and listed as warnings.
+ */
 export const readBackup = (
   json: any,
   appVersion: number,
   migrate: (persisted: any, version: number) => any,
-): { backup: Backup | null; problems: string[] } => {
+  newUuid: () => string,
+): ReadBackup => {
+  const refuse = (problem: string): ReadBackup => ({ backup: null, problems: [problem], warnings: [] });
   if (typeof json !== "object" || json === null || typeof json.version !== "number") {
-    return { backup: null, problems: ["This is not a backup file: its version is missing."] };
+    return refuse("This is not a backup file: its version is missing.");
   }
   if (json.version > appVersion) {
-    return { backup: null, problems: ["The backup was made by a newer version of the app. Update the app first."] };
+    return refuse("The backup was made by a newer version of the app. Update the app first.");
   }
   const migrated = migrate(json, json.version);
   if (!Array.isArray(migrated.tabs) || typeof migrated.activities !== "object" || migrated.activities === null) {
-    return { backup: null, problems: ["The backup has no tabs or activities."] };
+    return refuse("The backup has no tabs or activities.");
   }
-  const tabs: ActivityTab[] = byOrder(migrated.tabs);
-  const tabUuids = new Set(tabs.map((tab) => tab.uuid));
   const problems: string[] = [];
-  const activities = Object.values(migrated.activities as Record<string, ActivityType>);
+  const nameless = Object.entries(migrated.activities as Record<string, any>).filter(
+    ([_, raw]) => typeof raw?.name !== "string" || typeof raw?.unit?.type !== "string",
+  );
+  if (nameless.length > 0) {
+    return refuse(`Activities without a name or a unit: ${nameless.map(([key]) => key).join(", ")}.`);
+  }
+  const checked = checkImport(migrated.tabs, migrated.activities, newUuid);
+  const tabs: ActivityTab[] = byOrder(checked.tabs);
+  const tabUuids = new Set(tabs.map((tab) => tab.uuid));
+  const activities = Object.values(checked.activities);
 
   const unreadable = activities.flatMap((activity) =>
     activity.dataPoints.filter((dp) => fromISODate(dp.date) === null).map((dp) => `${activity.name}: "${dp.date}"`),
@@ -85,7 +106,7 @@ export const readBackup = (
     deletedDataPoints: migrated.deletedDataPoints ?? [],
     deletedTags: migrated.deletedTags ?? [],
   };
-  return { backup: problems.length > 0 ? null : { model, settings }, problems };
+  return { backup: problems.length > 0 ? null : { model, settings }, problems, warnings: checked.warnings };
 };
 
 /** Structural equality of JSON-like values, ignoring key order. */

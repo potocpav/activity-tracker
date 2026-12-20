@@ -10,7 +10,13 @@ import { SystemBars } from "../Components/SystemBars";
 import Inset from "../Components/SafeAreaInset";
 import { authenticate } from "../Model/useAuthenticated";
 
-export type RestoreBackupParams = { fileName: string; backup: Backup | null; problems: string[] };
+export type RestoreBackupParams = {
+  fileName: string;
+  backup: Backup | null;
+  problems: string[];
+  // What reading the file fixed; listed, but restoring goes ahead
+  warnings?: string[];
+};
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -20,7 +26,7 @@ const Checkbox = ({ checked, color }: { checked: boolean; color: string }) => (
 
 /** Shows what a backup holds, and restores the chosen activities and settings from it. */
 const RestoreBackup = ({ navigation, route }: { navigation: any; route: { params: RestoreBackupParams } }) => {
-  const { fileName, backup, problems } = route.params;
+  const { fileName, backup, problems, warnings = [] } = route.params;
   const theme = useAppTheme();
   const palette = useThemePalette();
   const styles = getStyles(theme);
@@ -169,6 +175,20 @@ const RestoreBackup = ({ navigation, route }: { navigation: any; route: { params
               {problems.map((problem, i) => (
                 <Text key={i} style={[styles.description, { color: theme.error }]}>
                   {problem}
+                </Text>
+              ))}
+            </View>
+          </View>
+        )}
+
+        {backup !== null && warnings.length > 0 && (
+          <View style={[styles.card, styles.problems]}>
+            <MaterialCommunityIcons name="information-outline" size={24} color={theme.onSurfaceVariant} />
+            <View style={{ flex: 1, gap: 8 }}>
+              <Text style={styles.description}>Some things in the file were fixed on the way in:</Text>
+              {warnings.map((warning, i) => (
+                <Text key={i} style={styles.description}>
+                  • {warning}
                 </Text>
               ))}
             </View>

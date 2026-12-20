@@ -113,7 +113,7 @@ describe("format notes", () => {
   });
 
   test("never reach the restored data", () => {
-    const { backup, problems } = readBackup(JSON.parse(JSON.stringify(file)), STORE_VERSION, (json) => json);
+    const { backup, problems } = readBackup(JSON.parse(JSON.stringify(file)), STORE_VERSION, (json) => json, () => "gen");
     assert.deepEqual(problems, []);
     assert.ok(!("_format" in backup!.model));
     assert.ok(!("_format" in backup!.settings));

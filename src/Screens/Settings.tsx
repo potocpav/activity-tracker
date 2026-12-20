@@ -4,6 +4,7 @@ import { useNavigation } from "@react-navigation/native";
 import useStore, { partialize } from "../Model/Store";
 import { version, migrate } from "../Model/Migrations";
 import { readBackup } from "../Model/Restore";
+import { newUuid } from "../Model/Uuid";
 import { File, Paths, EncodingType } from "expo-file-system";
 import * as DocumentPicker from "expo-document-picker";
 import * as Sharing from "expo-sharing";
@@ -127,8 +128,8 @@ const Settings = () => {
     const asset = result.assets[0];
     try {
       const json = JSON.parse(await new File(asset.uri).text());
-      const { backup, problems } = readBackup(json, version, migrate);
-      (navigation as any).navigate("RestoreBackup", { fileName: asset.name, backup, problems });
+      const { backup, problems, warnings } = readBackup(json, version, migrate, newUuid);
+      (navigation as any).navigate("RestoreBackup", { fileName: asset.name, backup, problems, warnings });
     } catch (error) {
       console.error(error);
       Alert.alert("Can't read the backup", (error as Error).message);
