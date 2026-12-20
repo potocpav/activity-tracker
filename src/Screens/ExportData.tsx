@@ -26,10 +26,12 @@ const ExportData = ({ navigation }: { navigation: any }) => {
   const styles = getStyles(theme);
   const state: State = useStore((s: any) => s);
   const authenticated = useAuthenticated();
+  const lockedHidden = state.hideLockedActivities && !authenticated;
 
   const rows = useMemo(
-    () => exportRows(state.tabs, state.activities, state.exportLockedActivities),
-    [state.tabs, state.activities, state.exportLockedActivities],
+    // Hidden locked activities are not listed, not even by name, until the user unlocks
+    () => exportRows(state.tabs, state.activities, state.exportLockedActivities && !lockedHidden),
+    [state.tabs, state.activities, state.exportLockedActivities, lockedHidden],
   );
   const [settings, setSettings] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -74,7 +76,9 @@ const ExportData = ({ navigation }: { navigation: any }) => {
     await shareJson(exportFileName("export", dayToISO(D.today())), data, "Export Data");
   };
 
-  const lockedHidden = !state.exportLockedActivities && Object.values(state.activities).some((a) => a.locked);
+  // Says why locked activities are missing, unless they are hidden: then even that they exist is not shown
+  const lockedLeftOut =
+    !lockedHidden && !state.exportLockedActivities && Object.values(state.activities).some((a) => a.locked);
 
   return (
     <SafeAreaView style={styles.container} edges={["left", "right"]}>
@@ -110,7 +114,7 @@ const ExportData = ({ navigation }: { navigation: any }) => {
               <Text style={styles.description}>
                 {selected.size} of {rows.length} selected
               </Text>
-              {lockedHidden && (
+              {lockedLeftOut && (
                 <Text style={styles.description}>Locked activities are hidden: see "Export locked activities".</Text>
               )}
             </View>
