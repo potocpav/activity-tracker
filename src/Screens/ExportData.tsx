@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState } from "react";
+import React, { Fragment, useMemo, useState } from "react";
 import { Alert, Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
@@ -12,7 +12,8 @@ import { appVersion, shareJson } from "../Model/DataFiles";
 import { useAppTheme, useThemePalette, withAlpha } from "../Model/Theme";
 import { SystemBars } from "../Components/SystemBars";
 import Inset from "../Components/SafeAreaInset";
-import { authenticate, useAuthenticated } from "../Model/useAuthenticated";
+import { authenticate, deauthenticate, useAuthenticated } from "../Model/useAuthenticated";
+import { Button } from "../Components/Element";
 import { Checkbox, getStyles, plural, tabBadges } from "./RestoreBackup";
 import TabStrip from "../Components/TabStrip";
 
@@ -26,12 +27,28 @@ const ExportData = ({ navigation }: { navigation: any }) => {
   const styles = getStyles(theme);
   const state: State = useStore((s: any) => s);
   const authenticated = useAuthenticated();
+  const isAnyLocked = Object.values(state.activities).some((activity) => activity.locked);
+  // Locked activities are listed unless hidden; the header's lock shows them
   const lockedHidden = state.hideLockedActivities && !authenticated;
 
+  React.useEffect(() => {
+    navigation.setOptions({
+      headerRight: () =>
+        isAnyLocked && state.hideLockedActivities ? (
+          <Button onPress={() => (authenticated ? deauthenticate() : authenticate())}>
+            <MaterialCommunityIcons
+              name={authenticated ? "lock-open-variant" : "lock"}
+              size={24}
+              color={theme.onSurface}
+            />
+          </Button>
+        ) : null,
+    });
+  }, [navigation, isAnyLocked, state.hideLockedActivities, authenticated, theme]);
+
   const rows = useMemo(
-    // Hidden locked activities are not listed, not even by name, until the user unlocks
-    () => exportRows(state.tabs, state.activities, state.exportLockedActivities && !lockedHidden),
-    [state.tabs, state.activities, state.exportLockedActivities, lockedHidden],
+    () => exportRows(state.tabs, state.activities, !lockedHidden),
+    [state.tabs, state.activities, lockedHidden],
   );
   const [settings, setSettings] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -76,10 +93,6 @@ const ExportData = ({ navigation }: { navigation: any }) => {
     await shareJson(exportFileName("export", dayToISO(D.today())), data, "Export Data");
   };
 
-  // Says why locked activities are missing, unless they are hidden: then even that they exist is not shown
-  const lockedLeftOut =
-    !lockedHidden && !state.exportLockedActivities && Object.values(state.activities).some((a) => a.locked);
-
   return (
     <SafeAreaView style={styles.container} edges={["left", "right"]}>
       <SystemBars style={theme.variant == "light" ? "dark" : "light"} />
@@ -112,10 +125,10 @@ const ExportData = ({ navigation }: { navigation: any }) => {
             <View style={{ flex: 1 }}>
               <Text style={styles.title}>Activities</Text>
               <Text style={styles.description}>
-                {selected.size} of {rows.length} selected
+                {chosen.length} of {rows.length} selected
               </Text>
-              {lockedLeftOut && (
-                <Text style={styles.description}>Locked activities are hidden: see "Export locked activities".</Text>
+              {lockedHidden && isAnyLocked && (
+                <Text style={styles.description}>Locked activities show once unlocked with the lock above.</Text>
               )}
             </View>
             {rows.length > 0 && (

@@ -51,8 +51,8 @@ const RestoreBackup = ({ navigation, route }: { navigation: any; route: { params
   };
   // Compared once, against the data as it was when the screen opened
   const allRows = useMemo(() => (backup === null ? [] : restoreRows(local, backup.model)), [backup]);
-  // While locked activities are hidden, this device's ones are not listed or counted, not even
-  // by name; restoring stays possible, but anything touching them asks to unlock first
+  // While locked activities are hidden, this device's ones are not listed by name, only
+  // counted; restoring stays possible, but anything touching them asks to unlock first
   const authenticated = useAuthenticated();
   const isHidden = (uuid: string) => state.hideLockedActivities && !authenticated && !!state.activities[uuid]?.locked;
   const rows = allRows.filter((row) => !isHidden(row.uuid));
@@ -69,10 +69,9 @@ const RestoreBackup = ({ navigation, route }: { navigation: any; route: { params
     backup === null
       ? 0
       : Object.keys(state.activities).filter(
-          (uuid) => !(uuid in backup.model.activities) && !allRows.some((row) => row.uuid === uuid) && !isHidden(uuid),
+          (uuid) => !(uuid in backup.model.activities) && !allRows.some((row) => row.uuid === uuid),
         ).length;
 
-  // What the restore does; `removed` leaves out hidden locked activities until unlocked
   const describe = (removed: string[]) => {
     const parts: string[] = [];
     if (plan !== null) {
@@ -87,7 +86,7 @@ const RestoreBackup = ({ navigation, route }: { navigation: any; route: { params
         : "No activities change") + (settings ? ", and restore settings." : ".")
     );
   };
-  const summary = describe(plan === null ? [] : plan.remove.filter((uuid) => !isHidden(uuid)));
+  const summary = describe(plan === null ? [] : plan.remove);
   const changeCount = plan === null ? 0 : plan.replace.length + plan.add.length + plan.remove.length;
   const canRestore = backup !== null && (changeCount > 0 || settings);
 

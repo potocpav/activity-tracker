@@ -12,7 +12,7 @@ import { Button, Switch } from "../Components/Element";
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { ListSection, ListItem, ListIcon } from "../Components/List";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { allHints, Unit, NewActivity, dayToISO, defaultDataFilter } from "../Model/StoreTypes";
+import { allHints, ActivityType, Unit, NewActivity, dayToISO, defaultDataFilter } from "../Model/StoreTypes";
 import * as D from "../Model/Date";
 import { SystemBars } from "../Components/SystemBars";
 import * as SQLite from "expo-sqlite";
@@ -81,14 +81,25 @@ const Settings = () => {
 
   const toggleForceBiometrics = () => withAuthentication(() => setForceBiometrics(!forceBiometrics));
 
-  // Turning this off only hides data, and turning it on still guards the export itself,
+  // Turning this off only leaves data out, and turning it on still guards the backup itself,
   // so the toggle needs no authentication.
   const toggleExportLockedActivities = () => setExportLockedActivities(!exportLockedActivities);
 
-  // Everything, locked activities and deletion records included: for moving to another phone
-  const fullBackup = async () => {
-    const data = fullBackupFile(partialize(state), version, appVersion);
-    await shareJson(exportFileName("backup", dayToISO(D.today())), data, "Full Backup");
+  // Everything, deletion records included, and locked activities if the setting says so:
+  // for moving to another phone or keeping safe
+  const dataBackup = async () => {
+    const backedUp = exportLockedActivities
+      ? state
+      : {
+          ...state,
+          activities: Object.fromEntries(
+            Object.entries(state.activities as Record<string, ActivityType>).filter(
+              ([_, activity]) => !activity.locked,
+            ),
+          ),
+        };
+    const data = fullBackupFile(partialize(backedUp), version, appVersion);
+    await shareJson(exportFileName("backup", dayToISO(D.today())), data, "Data Backup");
   };
 
   const importLoopHabitTrackerData = async () => {
@@ -197,13 +208,6 @@ const Settings = () => {
 
           <ListSection title="Locked Activities">
             <ListItem
-              title="Hide locked activities"
-              description="Locked activities can be shown by dragging the settings button down."
-              onPress={toggleHideLockedActivities}
-              icon="eye-off"
-              right={<Switch value={hideLockedActivities} onValueChange={toggleHideLockedActivities} />}
-            />
-            <ListItem
               title="Force biometrics"
               description="Disallow pattern and password authentication."
               onPress={toggleForceBiometrics}
@@ -211,8 +215,15 @@ const Settings = () => {
               right={<Switch value={forceBiometrics} onValueChange={toggleForceBiometrics} />}
             />
             <ListItem
-              title="Export locked activities"
-              description="When off, Export Data doesn't offer locked activities. Full Backup always includes them."
+              title="Hide locked activities"
+              description="Locked activities can be shown by dragging the settings button down."
+              onPress={toggleHideLockedActivities}
+              icon="eye-off"
+              right={<Switch value={hideLockedActivities} onValueChange={toggleHideLockedActivities} />}
+            />
+            <ListItem
+              title="Backup locked activities"
+              description="When off, data backups leave locked activities out."
               onPress={toggleExportLockedActivities}
               icon="file-lock"
               right={<Switch value={exportLockedActivities} onValueChange={toggleExportLockedActivities} />}
@@ -250,10 +261,10 @@ const Settings = () => {
 
           <ListSection title="Backup">
             <ListItem
-              title="Full Backup"
-              description="Save everything, locked activities included, to move to another phone or keep safe."
+              title="Data Backup"
+              description="Save your data and settings to a file, to move to another phone or keep safe."
               icon="content-save-all"
-              onPress={() => withAuthentication(fullBackup)}
+              onPress={() => (exportLockedActivities ? withAuthentication(dataBackup) : dataBackup())}
             />
             <ListItem
               title="Restore from Backup"
