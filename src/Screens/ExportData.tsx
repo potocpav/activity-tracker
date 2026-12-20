@@ -1,4 +1,4 @@
-import React, { Fragment, useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { Alert, Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
@@ -12,8 +12,8 @@ import { appVersion, shareJson } from "../Model/DataFiles";
 import { useAppTheme, useThemePalette, withAlpha } from "../Model/Theme";
 import { SystemBars } from "../Components/SystemBars";
 import Inset from "../Components/SafeAreaInset";
-import { authenticate, deauthenticate, useAuthenticated } from "../Model/useAuthenticated";
-import { Button } from "../Components/Element";
+import { authenticate, useAuthenticated } from "../Model/useAuthenticated";
+import { useHeaderLock } from "../Components/HeaderLock";
 import { Checkbox, getStyles, plural, tabBadges } from "./RestoreBackup";
 import TabStrip from "../Components/TabStrip";
 
@@ -31,20 +31,7 @@ const ExportData = ({ navigation }: { navigation: any }) => {
   // Locked activities are listed unless hidden; the header's lock shows them
   const lockedHidden = state.hideLockedActivities && !authenticated;
 
-  React.useEffect(() => {
-    navigation.setOptions({
-      headerRight: () =>
-        isAnyLocked && state.hideLockedActivities ? (
-          <Button onPress={() => (authenticated ? deauthenticate() : authenticate())}>
-            <MaterialCommunityIcons
-              name={authenticated ? "lock-open-variant" : "lock"}
-              size={24}
-              color={theme.onSurface}
-            />
-          </Button>
-        ) : null,
-    });
-  }, [navigation, isAnyLocked, state.hideLockedActivities, authenticated, theme]);
+  useHeaderLock(navigation, isAnyLocked && state.hideLockedActivities, theme);
 
   const rows = useMemo(
     () => exportRows(state.tabs, state.activities, !lockedHidden),

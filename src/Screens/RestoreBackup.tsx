@@ -9,6 +9,7 @@ import { Theme, useAppTheme, useThemePalette, withAlpha } from "../Model/Theme";
 import { SystemBars } from "../Components/SystemBars";
 import Inset from "../Components/SafeAreaInset";
 import { authenticate, useAuthenticated } from "../Model/useAuthenticated";
+import { useHeaderLock } from "../Components/HeaderLock";
 import TabStrip from "../Components/TabStrip";
 
 export type RestoreBackupParams = {
@@ -24,6 +25,9 @@ export const tabBadges = (groups: { tabUuid: string; rows: { uuid: string }[] }[
   Object.fromEntries(
     groups.map((g) => [g.tabUuid, `${g.rows.filter((row) => selected.has(row.uuid)).length}/${g.rows.length}`]),
   );
+
+/** What a locked activity is called while locked activities are hidden */
+const LOCKED_NAME = "(locked)";
 
 export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -50,12 +54,15 @@ const RestoreBackup = ({ navigation, route }: { navigation: any; route: { params
     deletedTags: state.deletedTags,
   };
   // Compared once, against the data as it was when the screen opened
-  const allRows = useMemo(() => (backup === null ? [] : restoreRows(local, backup.model)), [backup]);
-  // While locked activities are hidden, this device's ones are not listed by name, only
-  // counted; restoring stays possible, but anything touching them asks to unlock first
+  const rows = useMemo(() => (backup === null ? [] : restoreRows(local, backup.model)), [backup]);
+  // While locked activities are hidden, they are listed and restored as usual, but under a
+  // placeholder name until unlocked with the header's lock
   const authenticated = useAuthenticated();
-  const isHidden = (uuid: string) => state.hideLockedActivities && !authenticated && !!state.activities[uuid]?.locked;
-  const rows = allRows.filter((row) => !isHidden(row.uuid));
+  const isLocked = (uuid: string) => !!state.activities[uuid]?.locked || !!backup?.model.activities[uuid]?.locked;
+  const hidden = state.hideLockedActivities && !authenticated;
+  const nameOf = (row: { uuid: string; name: string }) => (hidden && isLocked(row.uuid) ? LOCKED_NAME : row.name);
+  const anyLocked = rows.some((row) => isLocked(row.uuid)) || Object.values(state.activities).some((a) => a.locked);
+  useHeaderLock(navigation, state.hideLockedActivities && anyLocked, theme);
   const choosable = rows.filter((row) => row.kind !== "same");
   const unchanged = rows.filter((row) => row.kind === "same");
 
@@ -69,7 +76,7 @@ const RestoreBackup = ({ navigation, route }: { navigation: any; route: { params
     backup === null
       ? 0
       : Object.keys(state.activities).filter(
-          (uuid) => !(uuid in backup.model.activities) && !allRows.some((row) => row.uuid === uuid),
+          (uuid) => !(uuid in backup.model.activities) && !rows.some((row) => row.uuid === uuid),
         ).length;
 
   const describe = (removed: string[]) => {
@@ -106,35 +113,30 @@ const RestoreBackup = ({ navigation, route }: { navigation: any; route: { params
       isAnyLocked &&
       ((backup.settings.hideLockedActivities ?? state.hideLockedActivities) !== state.hideLockedActivities ||
         (backup.settings.forceBiometrics ?? state.forceBiometrics) !== state.forceBiometrics);
-    const confirm = () => {
-      const deleted = plan.remove.map((uuid) => state.activities[uuid].name);
-      Alert.alert(
-        "Restore backup",
-        describe(plan.remove) +
-          (deleted.length > 0
-            ? `\n\nThese activities, with all their data, will be deleted:\n${deleted.join("\n")}`
-            : "") +
-          "\n\nThis cannot be undone.",
-        [
-          { text: "Cancel", style: "cancel" },
-          {
-            text: "Restore",
-            style: "destructive",
-            onPress: () => {
-              restoreBackup(backup, { ...options, settings });
-              ToastAndroid.show("Backup restored", ToastAndroid.SHORT);
-              navigation.popTo("Activities");
-            },
+    const deleted = plan.remove.map((uuid) => nameOf(state.activities[uuid]));
+    Alert.alert(
+      "Restore backup",
+      describe(plan.remove) +
+        (deleted.length > 0
+          ? `\n\nThese activities, with all their data, will be deleted:\n${deleted.join("\n")}`
+          : "") +
+        "\n\nThis cannot be undone.",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Restore",
+          style: "destructive",
+          onPress: async () => {
+            if ((plan.touchesLocked || weakensLocks) && !(await authenticate())) {
+              return;
+            }
+            restoreBackup(backup, { ...options, settings });
+            ToastAndroid.show("Backup restored", ToastAndroid.SHORT);
+            navigation.popTo("Activities");
           },
-        ],
-      );
-    };
-    // Unlocking comes first, so the confirmation can name the locked activities it deletes
-    if (plan.touchesLocked || weakensLocks) {
-      authenticate().then((ok) => ok && confirm());
-    } else {
-      confirm();
-    }
+        },
+      ],
+    );
   };
 
   // The choosable rows, grouped by the tab they end up in
@@ -298,7 +300,7 @@ const RestoreBackup = ({ navigation, route }: { navigation: any; route: { params
                         <Checkbox checked={checked} color={checked ? theme.primary : theme.onSurfaceVariant} />
                         <View style={[styles.dot, { backgroundColor: palette[row.color] }]} />
                         <Text numberOfLines={1} style={[styles.title, { flex: 1 }]}>
-                          {row.name}
+                          {nameOf(row)}
                         </Text>
                         {row.locked && (
                           <MaterialCommunityIcons name="lock-outline" size={18} color={theme.onSurfaceVariant} />
