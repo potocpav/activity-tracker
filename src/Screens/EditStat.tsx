@@ -45,7 +45,7 @@ const EditStat = ({ navigation, route }: { navigation: any; route: any }) => {
   );
   // Edited as a whole data filter, of which the stat keeps its points and period
   const filterInput = (filter: StatFilter): DataFilter => ({ ...defaultDataFilter(), ...filter });
-  const newStatFilter = (): StatFilter => ({ ...emptyPointFilter(), period: "today" });
+  const newStatFilter = (): StatFilter => ({ ...emptyPointFilter(), period: { type: "relative", unit: "day", from: 0, to: 0 } });
   const [inputFilter, setInputFilter] = React.useState<DataFilter>(filterInput(stat?.filter ?? newStatFilter()));
   // Remounts the filter editor, so that its typed bounds reload
   const [filterKey, setFilterKey] = React.useState(0);

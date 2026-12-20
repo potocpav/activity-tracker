@@ -137,32 +137,17 @@ export const statValueUnit = (statValue: StatValue, unit: SubUnit): SubUnit => {
 
 export const unaryStatValues: StatValue[] = ["n_days", "n_points", "daily_mean"];
 
+/**
+ * The days a stat or the data list takes its points from. A relative period counts
+ * calendar units from the one holding today (0 is this one, -1 the last); an absolute one
+ * names its units by their first days. Either runs from the start of its `from` unit to
+ * the end of its `to` unit. See `Model/Period`.
+ */
 export type StatPeriod =
-  | "today"
-  | "last_active_day"
-  | "this_week"
-  | "this_month"
-  | "this_quarter"
-  | "this_year"
-  | "last_7_days"
-  | "last_30_days"
-  | "last_90_days"
-  | "last_365_days"
-  | "all_time";
-
-export const allStatPeriods: StatPeriod[] = [
-  "today",
-  "last_active_day",
-  "this_week",
-  "this_month",
-  "this_quarter",
-  "this_year",
-  "last_7_days",
-  "last_30_days",
-  "last_90_days",
-  "last_365_days",
-  "all_time",
-];
+  | { type: "all" }
+  | { type: "last_active_day" }
+  | { type: "relative"; unit: D.PeriodUnit; from: number; to: number }
+  | { type: "absolute"; unit: D.PeriodUnit; from: ISODate; to: ISODate };
 
 /**
  * The values a filter allows in one tag group: tag names, and null for "no tag of this
@@ -252,7 +237,7 @@ export type StatFilter = PointFilter & { period: StatPeriod };
 export type DataFilter = StatFilter & { sort: DataSort };
 
 export const defaultDataFilter = (): DataFilter => ({
-  period: "all_time",
+  period: { type: "all" },
   tagFilters: [],
   valueConstraints: [],
   onlyWithNote: false,
@@ -260,12 +245,9 @@ export const defaultDataFilter = (): DataFilter => ({
   sort: { key: "date", subUnit: null, direction: "descending" },
 });
 
-/**
- * Whether the filter leaves any data point out. A `day` pins the list to that one day, so
- * the filter's own period is not applied and does not count as narrowing anything.
- */
-export const isDataFilterActive = (filter: DataFilter, day?: ISODate): boolean =>
-  (day === undefined && filter.period !== "all_time") ||
+/** Whether the filter leaves any data point out */
+export const isDataFilterActive = (filter: DataFilter): boolean =>
+  filter.period.type !== "all" ||
   filter.tagFilters.length > 0 ||
   filter.valueConstraints.length > 0 ||
   filter.onlyWithNote ||

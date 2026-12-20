@@ -1,4 +1,14 @@
-import type { ActivityType, DataPoint, PointFilter, SubUnit, TagGroup, Unit, ValueConstraint } from "./StoreTypes";
+import type {
+  ActivityType,
+  DataFilter,
+  DataPoint,
+  PointFilter,
+  StatPeriod,
+  SubUnit,
+  TagGroup,
+  Unit,
+  ValueConstraint,
+} from "./StoreTypes";
 import { describeTagFilters, matchesTagFilters } from "./Tags.ts";
 
 /** What matching a filter needs to know of the activity: its unit for value bounds, its tag groups for tags */
@@ -23,6 +33,16 @@ export const pointFilterOf = (filter: PointFilter): PointFilter => ({
   valueConstraints: filter.valueConstraints,
   onlyWithNote: filter.onlyWithNote,
   noteSearch: filter.noteSearch,
+});
+
+/**
+ * The filter a data list opened from somewhere else uses (a calendar day, a graph
+ * selection, a stat): that place's points over the given period, newest first.
+ */
+export const listFilterOf = (filter: PointFilter, period: StatPeriod): DataFilter => ({
+  ...pointFilterOf(filter),
+  period,
+  sort: { key: "date", subUnit: null, direction: "descending" },
 });
 
 /** Text as a search compares it: without accents (č → c), lower case, single-spaced, trimmed */

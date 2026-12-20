@@ -17,11 +17,13 @@ import {
   State,
   TagGroup,
   TagName,
+  StatPeriod,
 } from "../../Model/StoreTypes";
 import { colorHowOfGraph, colorShares } from "../../Model/Coloring";
 import { ColorLegend, ColoringButton, shareColor } from "../TagColoring";
 import { binStart, binTimeSeries } from "../../Model/Activity";
-import { extractValue, isPointFilterActive } from "../../Model/Filter";
+import { extractValue, isPointFilterActive, listFilterOf } from "../../Model/Filter";
+import { selectionPeriod } from "../../Model/Period";
 import { FilterButton } from "../FilterLabel";
 import * as D from "../../Model/Date";
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
@@ -148,6 +150,9 @@ const ActivityGraph = ({
           tagGroups={activity.tagGroups}
           weekStart={weekStart}
           theme={theme}
+          onShowPoints={(period: StatPeriod) =>
+            navigation.navigate("ActivityData", { activityUuid, filter: listFilterOf(graph.filter, period) })
+          }
         />
       </View>
       {legendGroup !== null && <ColorLegend group={legendGroup} palette={palette} theme={theme} />}
@@ -279,7 +284,19 @@ const xLabel = (day: D.Day, binSize: BinSize, dayIndex?: number) => {
   }
 };
 
-const StatBox = ({ theme, unit, stats, onPress }: { theme: any; unit: SubUnit; stats: Stats; onPress: () => void }) => {
+const StatBox = ({
+  theme,
+  unit,
+  stats,
+  onPress,
+  onShowPoints,
+}: {
+  theme: any;
+  unit: SubUnit;
+  stats: Stats;
+  onPress: () => void;
+  onShowPoints: (() => void) | null;
+}) => {
   return (
     <View style={{ position: "relative" }}>
       <Animated.View
@@ -323,6 +340,13 @@ const StatBox = ({ theme, unit, stats, onPress }: { theme: any; unit: SubUnit; s
                   {`${stats.regression.slope >= 0 ? "+" : ""}${renderLongFormValue(stats.regression.slope * 30, unit)} per month`}
                 </Text>
               </View>
+            </View>
+          )}
+          {onShowPoints !== null && (
+            <View style={{ flexDirection: "row", justifyContent: "flex-end" }}>
+              <Pressable onPress={onShowPoints} accessibilityRole="button" style={{ paddingVertical: 4, paddingLeft: 12 }}>
+                <Text style={{ color: theme.primary, fontWeight: "500" }}>Show points</Text>
+              </Pressable>
             </View>
           )}
         </Pressable>
@@ -411,6 +435,8 @@ type ActivityChart = {
   tagGroups: TagGroup[];
   weekStart: WeekStart;
   theme: any;
+  // Opens the points the selected bars count
+  onShowPoints: (period: StatPeriod) => void;
 };
 
 const linearRegression = (values: { x: number; y: number }[]) => {
@@ -426,7 +452,16 @@ const linearRegression = (values: { x: number; y: number }[]) => {
   return { slope, intercept };
 };
 
-const ActivityChart = ({ height, graph, dataPoints, activityUnit, tagGroups, weekStart, theme }: ActivityChart) => {
+const ActivityChart = ({
+  height,
+  graph,
+  dataPoints,
+  activityUnit,
+  tagGroups,
+  weekStart,
+  theme,
+  onShowPoints,
+}: ActivityChart) => {
   const windowDimensions = useWindowDimensions();
   const palette = useThemePalette();
   const today = useToday();
@@ -506,6 +541,15 @@ const ActivityChart = ({ height, graph, dataPoints, activityUnit, tagGroups, wee
   }, [graph.graphType, activityUnit, graph.subUnit]);
 
   let selectionStats: Stats | null = null;
+  // The selected bars' days, at the graph's coarseness, for the data list
+  const selectedPeriod =
+    selectedRange === null
+      ? null
+      : selectionPeriod(
+          graph.binSize,
+          items.slice(selectedRange.min, selectedRange.max + 1).map((item) => item.day),
+          weekStart,
+        );
   if (selectedRange) {
     let rangeValues: { x: number; y: number }[] = [];
     let regression: { slope: number; intercept: number } | null = null;
@@ -641,7 +685,13 @@ const ActivityChart = ({ height, graph, dataPoints, activityUnit, tagGroups, wee
         setSelectedRange={setSelectedRange}
       />
       {selectionStats && (
-        <StatBox onPress={() => setSelectedRange(null)} theme={theme} unit={unit} stats={selectionStats} />
+        <StatBox
+          onPress={() => setSelectedRange(null)}
+          theme={theme}
+          unit={unit}
+          stats={selectionStats}
+          onShowPoints={selectedPeriod === null ? null : () => onShowPoints(selectedPeriod)}
+        />
       )}
     </>
   );

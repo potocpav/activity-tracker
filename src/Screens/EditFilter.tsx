@@ -4,7 +4,8 @@ import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { SystemBars } from "../Components/SystemBars";
 import useStore from "../Model/Store";
-import { ActivityType, DataFilter, ISODate, State, defaultDataFilter } from "../Model/StoreTypes";
+import { CommonActions } from "@react-navigation/native";
+import { ActivityType, DataFilter, State, defaultDataFilter } from "../Model/StoreTypes";
 import { filterDataPoints } from "../Model/Activity";
 import { pointFilterOf } from "../Model/Filter";
 import { subUnitFor } from "../Model/DefaultActivity";
@@ -15,9 +16,16 @@ import { useAppTheme } from "../Model/Theme";
 import { useToday } from "../Model/useToday";
 import { withActivityLock } from "../Components/LockedActivity";
 
-/** Whose filter the screen edits: the data list's (optionally pinned to a day), a graph's or a calendar's */
+/**
+ * Whose filter the screen edits: the data list's, a graph's or a calendar's. A data list
+ * opened with a filter of its own (from a calendar day, a graph selection, ...) passes it
+ * as `temporary`, with the key of its route: the edited filter goes back to that list
+ * and is never saved.
+ */
 export type FilterTarget =
-  { type: "data"; day?: ISODate } | { type: "graph"; index: number } | { type: "calendar"; index: number };
+  | { type: "data"; temporary?: { filter: DataFilter; routeKey: string } }
+  | { type: "graph"; index: number }
+  | { type: "calendar"; index: number };
 
 /**
  * Edits a filter. The data list's has a sort order and a period; a graph's or calendar's
@@ -25,7 +33,7 @@ export type FilterTarget =
  */
 const EditFilter = ({ navigation, route }: { navigation: any; route: any }) => {
   const { activityUuid, target = { type: "data" } }: { activityUuid: string; target?: FilterTarget } = route.params;
-  const day = target.type === "data" ? target.day : undefined;
+  const temporary = target.type === "data" ? target.temporary : undefined;
   const activity: ActivityType = useStore((state: State) => state.activities[activityUuid]);
   const weekStart = useStore((state: State) => state.weekStart);
   const setActivityDataFilter = useStore((state: any) => state.setActivityDataFilter);
@@ -43,16 +51,20 @@ const EditFilter = ({ navigation, route }: { navigation: any; route: any }) => {
   const isData = target.type === "data";
 
   const initial = (): DataFilter =>
-    item === null ? activity.dataFilter : { ...defaultDataFilter(), ...(item && pointFilterOf(item.filter)) };
+    item === null
+      ? (temporary?.filter ?? activity.dataFilter)
+      : { ...defaultDataFilter(), ...(item && pointFilterOf(item.filter)) };
   const [input, setInput] = React.useState<DataFilter>(initial);
 
   // What the filter would count, so the user sees it bite before applying it. A graph or
   // calendar counts its points over all time.
-  const counted = isData ? input : { ...input, period: "all_time" as const };
-  const nListed = filterDataPoints(activity.dataPoints, activity, counted, today, weekStart, day).length;
+  const counted: DataFilter = isData ? input : { ...input, period: { type: "all" } };
+  const nListed = filterDataPoints(activity.dataPoints, activity, counted, today, weekStart).length;
 
   const apply = (filter: DataFilter) => {
-    if (target.type === "data") {
+    if (temporary !== undefined) {
+      navigation.dispatch({ ...CommonActions.setParams({ filter }), source: temporary.routeKey });
+    } else if (target.type === "data") {
       setActivityDataFilter(activityUuid, filter);
     } else if (target.type === "graph") {
       setActivityGraph(activityUuid, target.index, { ...activity.graphs[target.index], filter: pointFilterOf(filter) });
@@ -93,7 +105,7 @@ const EditFilter = ({ navigation, route }: { navigation: any; route: any }) => {
             activity={activity}
             navigation={navigation}
             source={target.type}
-            filter={isData ? input : { ...input, period: "all_time" }}
+            filter={isData ? input : { ...input, period: { type: "all" } }}
             subUnit={subUnit}
             color={theme.onHeader}
           />
@@ -126,7 +138,6 @@ const EditFilter = ({ navigation, route }: { navigation: any; route: any }) => {
             onChange={setInput}
             showSort={isData}
             showPeriod={isData}
-            day={day}
           />
         </SafeAreaView>
       </ScrollView>

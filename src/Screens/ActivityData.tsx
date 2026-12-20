@@ -4,6 +4,7 @@ import { useFocusEffect } from "@react-navigation/native";
 import useStore from "../Model/Store";
 import { useShallow } from "zustand/react/shallow";
 import {
+  DataFilter,
   DataPoint,
   ActivityType,
   Tag,
@@ -15,7 +16,8 @@ import {
   defaultDataFilter,
   isDataSortActive,
 } from "../Model/StoreTypes";
-import { filterDataPoints, formatDate, periodToLabel } from "../Model/Activity";
+import { filterDataPoints, formatDate } from "../Model/Activity";
+import { periodLabel } from "../Model/Period";
 import { RenderTags } from "../Components/Tags";
 import { renderLongFormValue } from "../Model/Unit";
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
@@ -430,7 +432,9 @@ const DataPointSectionHeader = ({
 };
 
 const ActivityData = ({ navigation, route }: ActivityDataProps) => {
-  const { activityUuid, day }: { activityUuid: string; day: ISODate | undefined } = route.params;
+  // A list opened with a filter of its own (from a calendar day, a graph selection, ...)
+  // uses it instead of the activity's saved one, and never saves it
+  const { activityUuid, filter: temporaryFilter }: { activityUuid: string; filter?: DataFilter } = route.params;
   const activity: ActivityType = useStore((state: State) => state.activities[activityUuid]);
   const weekStart = useStore((state: State) => state.weekStart);
   const deleteActivityDataPoints = useStore((state: any) => state.deleteActivityDataPoints);
@@ -442,10 +446,17 @@ const ActivityData = ({ navigation, route }: ActivityDataProps) => {
   const styles = getStyles(theme);
 
   // Which points are listed, and in what order, is the activity's persisted filter,
-  // edited on the `EditFilter` screen. A `day` pins the list to that one day.
-  const filter = activity.dataFilter;
+  // edited on the `EditFilter` screen, unless the list came with a filter of its own
+  const filter = temporaryFilter ?? activity.dataFilter;
   const setActivityDataFilter = useStore((state: any) => state.setActivityDataFilter);
-  const filterActive = isDataFilterActive(filter, day) || isDataSortActive(filter);
+  const setFilter = (next: DataFilter) =>
+    temporaryFilter !== undefined ? navigation.setParams({ filter: next }) : setActivityDataFilter(activity.uuid, next);
+  // A list of one day, as a calendar day opens it, is titled by the day and adds points to it
+  const day: ISODate | undefined =
+    filter.period.type === "absolute" && filter.period.unit === "day" && filter.period.from === filter.period.to
+      ? filter.period.from
+      : undefined;
+  const filterActive = isDataFilterActive(filter) || isDataSortActive(filter);
   const startingTags = requiredTags(filter.tagFilters);
 
   const filteredDataPoints: [DataPoint, number][] = filterDataPoints(
@@ -454,7 +465,6 @@ const ActivityData = ({ navigation, route }: ActivityDataProps) => {
     filter,
     today,
     weekStart,
-    day,
   );
 
   const toggleSelection = (uuids: string[]) => {
@@ -542,7 +552,13 @@ const ActivityData = ({ navigation, route }: ActivityDataProps) => {
             <DeleteIcon color={theme.onHeader} />
           </Button>
         )}
-        <Button onPress={() => navigation.navigate("EditFilter", { activityUuid, target: { type: "data", day } })}>
+        <Button onPress={() => navigation.navigate("EditFilter", {
+              activityUuid,
+              target: {
+                type: "data",
+                temporary: temporaryFilter === undefined ? undefined : { filter: temporaryFilter, routeKey: route.key },
+              },
+            })}>
           <MaterialCommunityIcons
             name={filterActive ? "filter" : "filter-outline"}
             size={24}
@@ -589,27 +605,26 @@ const ActivityData = ({ navigation, route }: ActivityDataProps) => {
       headerBackVisible: !selectModeActive,
       headerRight: selectModeActive ? selectModeButtons : normalButtons,
     });
-  }, [navigation, theme, activity, day, filterActive, selectModeActive, selectedPointUuids, today]);
+  }, [navigation, theme, activity, filter, day, filterActive, selectModeActive, selectedPointUuids, today]);
 
   return (
     <SafeAreaView style={[styles.container]} edges={["left", "right"]}>
       <SystemBars style={{ statusBar: "light", navigationBar: theme.variant == "light" ? "dark" : "light" }} />
-      {isDataFilterActive(filter, day) && (
+      {isDataFilterActive(filter) && (
         <FilterLabel
           activity={activity}
           filter={filter}
           theme={theme}
-          // A list pinned to a day doesn't apply the period
-          periodLabel={day === undefined && filter.period !== "all_time" ? periodToLabel(filter.period) : null}
+          periodLabel={filter.period.type !== "all" ? periodLabel(filter.period, weekStart) : null}
           // Clears the filter and the sort order, as the filter screen's clear button does
-          onClear={() => setActivityDataFilter(activity.uuid, defaultDataFilter())}
+          onClear={() => setFilter(defaultDataFilter())}
         />
       )}
       {sections.length === 0 ? (
         <EmptyPagePlaceholder
           title="No data"
           subtext={
-            isDataFilterActive(filter, day) && activity.dataPoints.length > 0
+            isDataFilterActive(filter) && activity.dataPoints.length > 0
               ? "No data point matches the filter"
               : "Tap the + button to create a data point"
           }

@@ -4,7 +4,7 @@ import Menu from "./Menu";
 import { DotsIconButton } from "./Element";
 import useStore from "../Model/Store";
 import { ActivityType, StatFilter } from "../Model/StoreTypes";
-import { pointFilterOf } from "../Model/Filter";
+import { listFilterOf } from "../Model/Filter";
 
 export type FilterSource = "data" | "stat" | "calendar" | "graph";
 
@@ -39,7 +39,6 @@ const FilterActions = ({
 }) => {
   const [visible, setVisible] = React.useState(false);
   const addFromFilter = useStore((state: any) => state.addFromFilter);
-  const setActivityDataFilter = useStore((state: any) => state.setActivityDataFilter);
 
   const addAs = (kind: Reveal["kind"]) => {
     setVisible(false);
@@ -53,14 +52,11 @@ const FilterActions = ({
   const showData = () => {
     setVisible(false);
     onShowData?.();
-    // A graph's or calendar's points over all time; a stat's over its own period
-    setActivityDataFilter(activity.uuid, {
-      ...activity.dataFilter,
-      ...pointFilterOf(filter),
-      period: source === "stat" ? filter.period : "all_time",
-    });
+    // A graph's or calendar's points over all time; a stat's over its own period. The list
+    // opens with this filter for now, leaving the data list's own filter as it is.
+    const listFilter = listFilterOf(filter, source === "stat" ? filter.period : { type: "all" });
     navigation.popTo("Activity", { activityUuid: activity.uuid });
-    navigation.navigate("ActivityData", { activityUuid: activity.uuid });
+    navigation.navigate("ActivityData", { activityUuid: activity.uuid, filter: listFilter });
   };
 
   const kinds = (["stat", "calendar", "graph"] as const).filter((kind) => kind !== source);

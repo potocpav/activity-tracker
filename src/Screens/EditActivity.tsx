@@ -35,7 +35,7 @@ import Hint from "../Components/Hint";
 import DraggableItem, { DragState } from "../Components/DraggableItem";
 import TagGroupsSaveDialog from "../Components/TagGroupsSaveDialog";
 import { applyTagGroups, conflictFilter, TagConflict, TagGroupsChange } from "../Model/Tags";
-import { emptyPointFilter } from "../Model/Filter";
+import { emptyPointFilter, listFilterOf } from "../Model/Filter";
 import { useSharedValue } from "react-native-reanimated";
 import { GestureDetector, Pressable as GesturePressable } from "react-native-gesture-handler";
 
@@ -168,7 +168,6 @@ const EditActivity: FC<EditActivityProps> = ({ navigation, route }) => {
   const updateActivity = useStore((state: any) => state.updateActivity);
   const createActivity = useStore((state: any) => state.createActivity);
   const setTagGroups = useStore((state: any) => state.setTagGroups);
-  const setActivityDataFilter = useStore((state: any) => state.setActivityDataFilter);
   const setUnit = useStore((state: any) => state.setUnit);
 
   const [showErrors, setShowErrors] = useState(false);
@@ -991,13 +990,13 @@ const EditActivity: FC<EditActivityProps> = ({ navigation, route }) => {
           if (activity === null) return;
           setPendingTagChange(null);
           // The points as they are saved now, with these tags still in separate groups
-          setActivityDataFilter(activity.uuid, {
-            ...activity.dataFilter,
-            ...emptyPointFilter(),
-            tagFilters: conflictFilter(conflict.tags, activity.tagGroups),
-            period: "all_time",
+          navigation.navigate("ActivityData", {
+            activityUuid: activity.uuid,
+            filter: listFilterOf(
+              { ...emptyPointFilter(), tagFilters: conflictFilter(conflict.tags, activity.tagGroups) },
+              { type: "all" },
+            ),
           });
-          navigation.navigate("ActivityData", { activityUuid: activity.uuid });
         }}
         onCancel={() => setPendingTagChange(null)}
         onSave={() => {

@@ -15,13 +15,13 @@ export const defaultStats = (unit: Unit): Stat[] => {
         label: "Count",
         value: "n_points",
         subUnit: null,
-        filter: { ...emptyPointFilter(), period: "all_time" },
+        filter: { ...emptyPointFilter(), period: { type: "all" } },
       },
       {
         label: "Last 30 Days",
         value: "daily_mean",
         subUnit: null,
-        filter: { ...emptyPointFilter(), period: "last_30_days" },
+        filter: { ...emptyPointFilter(), period: { type: "relative", unit: "day", from: -29, to: 0 } },
       },
     ];
   } else {
@@ -30,19 +30,19 @@ export const defaultStats = (unit: Unit): Stat[] => {
         label: "Count",
         value: "n_points",
         subUnit: firstSubUnitName(unit),
-        filter: { ...emptyPointFilter(), period: "all_time" },
+        filter: { ...emptyPointFilter(), period: { type: "all" } },
       },
       {
         label: "Mean",
         value: "mean",
         subUnit: firstSubUnitName(unit),
-        filter: { ...emptyPointFilter(), period: "all_time" },
+        filter: { ...emptyPointFilter(), period: { type: "all" } },
       },
       {
         label: "Last",
         value: "last",
         subUnit: firstSubUnitName(unit),
-        filter: { ...emptyPointFilter(), period: "last_active_day" },
+        filter: { ...emptyPointFilter(), period: { type: "last_active_day" } },
       },
     ];
   }

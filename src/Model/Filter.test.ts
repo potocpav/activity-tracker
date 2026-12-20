@@ -238,3 +238,21 @@ describe("migrateActivityFilters", () => {
     assert.deepEqual(activity.graphs[0].filter, { tagFilters: [], valueConstraints: [], onlyWithNote: false });
   });
 });
+
+describe("listFilterOf", () => {
+  test("a place's points over a period, newest first", () => {
+    const tagFilters = [{ groupUuid: "g", tags: ["OS"] }];
+    const listed = F.listFilterOf(
+      { ...F.emptyPointFilter(), tagFilters, onlyWithNote: true },
+      { type: "absolute", unit: "day", from: "2026-12-18", to: "2026-12-18" },
+    );
+    assert.deepEqual(listed, {
+      tagFilters,
+      valueConstraints: [],
+      onlyWithNote: true,
+      noteSearch: "",
+      period: { type: "absolute", unit: "day", from: "2026-12-18", to: "2026-12-18" },
+      sort: { key: "date", subUnit: null, direction: "descending" },
+    });
+  });
+});

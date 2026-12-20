@@ -1,5 +1,4 @@
 import {
-  StatPeriod,
   DataPoint,
   ISODate,
   dayFromISO,
@@ -16,6 +15,7 @@ import { appToday } from "./useToday";
 import * as D from "./Date";
 import { dataPointValue, extractValue, FilterContext, matchesPointFilter } from "./Filter";
 import { renderLongFormNumber, renderLongFormValue } from "./Unit";
+import { DataExtent, DayInterval, periodInterval } from "./Period";
 import { NativeModules } from "react-native";
 
 const locale = NativeModules.I18nManager.localeIdentifier;
@@ -48,9 +48,6 @@ export const dayCmp = (dp: DataPoint, day: D.Day) => D.compare(dayFromISO(dp.dat
 //   }
 // };
 
-/** A closed interval of days: both `lo` and `hi` are part of it */
-export type DayInterval = { lo: D.Day; hi: D.Day };
-
 /** The whole of the period of `binSize` that contains `day` */
 export const binPeriod = (binSize: BinnableSize, day: D.Day, weekStart: WeekStart): D.Period => {
   switch (binSize) {
@@ -71,16 +68,6 @@ export const binPeriod = (binSize: BinnableSize, day: D.Day, weekStart: WeekStar
 export const binStart = (binSize: BinnableSize, origin: D.Day, i: number, weekStart: WeekStart): D.Day =>
   D.firstDay(D.add(i, binPeriod(binSize, origin, weekStart)));
 
-/** How far an activity's data reaches, for the periods that are relative to it */
-export type DataExtent = {
-  /** Day of the first data point */
-  first: D.Day | null;
-  /** Day of the last data point, which may be in the future */
-  last: D.Day | null;
-  /** Day of the last data point that is not in the future, so today at the latest */
-  lastActive: D.Day | null;
-};
-
 export const dataExtent = (dataPoints: DataPoint[], today: D.Day): DataExtent => {
   if (dataPoints.length === 0) {
     return { first: null, last: null, lastActive: null };
@@ -92,57 +79,6 @@ export const dataExtent = (dataPoints: DataPoint[], today: D.Day): DataExtent =>
     last: dayFromISO(dataPoints[dataPoints.length - 1].date),
     lastActive: nUpToToday > 0 ? dayFromISO(dataPoints[nUpToToday - 1].date) : null,
   };
-};
-
-/**
- * The interval of days a stat period covers.
- *
- * The `this_*` periods span their whole calendar period, future days included, so a
- * point planned for later this week counts towards "This Week" just like a past one.
- * The `last_*` periods end today and never look ahead. `all_time` runs from the first
- * point to today, or to the last point when that is further ahead.
- *
- * Null when the period has no interval at all, which only happens for
- * `last_active_day` before there is any data.
- */
-export const statPeriodInterval = (
-  period: StatPeriod,
-  today: D.Day,
-  extent: DataExtent,
-  weekStart: WeekStart,
-): DayInterval | null => {
-  /** The calendar period around today, from its first day to its last */
-  const around = (p: D.Period): DayInterval => ({ lo: D.firstDay(p), hi: D.lastDay(p) });
-  /** The `n` days ending today, today included */
-  const lastDays = (n: number): DayInterval => ({ lo: D.sub(n - 1, today), hi: today });
-
-  switch (period) {
-    case "today":
-      return { lo: today, hi: today };
-    case "this_week":
-      return around(D.week(weekStart, today));
-    case "this_month":
-      return around(D.month(today));
-    case "this_quarter":
-      return around(D.quarter(today));
-    case "this_year":
-      return around(D.year(today));
-    case "last_7_days":
-      return lastDays(7);
-    case "last_30_days":
-      return lastDays(30);
-    case "last_90_days":
-      return lastDays(90);
-    case "last_365_days":
-      return lastDays(365);
-    case "last_active_day":
-      return extent.lastActive === null ? null : { lo: extent.lastActive, hi: extent.lastActive };
-    case "all_time":
-      if (extent.first === null || extent.last === null) {
-        return { lo: today, hi: today };
-      }
-      return { lo: extent.first, hi: D.compare(extent.last, today) > 0 ? extent.last : today };
-  }
 };
 
 /** Days covered by a stat period, which is what "Daily %" divides by */
@@ -194,9 +130,6 @@ const sortDataPoints = (dataPoints: [DataPoint, number][], sort: DataSort): [Dat
 /**
  * The data points a filter lists, as `[point, index into dataPoints]` pairs — the index
  * is what the store's per-point calls take.
- *
- * `day`, when given, pins the listing to that one day and the filter's own period is
- * ignored; that is the calendar's "show me this day" way into the list.
  */
 export const filterDataPoints = (
   dataPoints: DataPoint[],
@@ -204,12 +137,8 @@ export const filterDataPoints = (
   filter: DataFilter,
   today: D.Day,
   weekStart: WeekStart,
-  day?: ISODate,
 ): [DataPoint, number][] => {
-  const interval: DayInterval | null =
-    day !== undefined
-      ? { lo: dayFromISO(day), hi: dayFromISO(day) }
-      : statPeriodInterval(filter.period, today, dataExtent(dataPoints, today), weekStart);
+  const interval = periodInterval(filter.period, today, dataExtent(dataPoints, today), weekStart);
   const [from, to] = findZeroSlice(dataPoints, (dp: DataPoint) => statPeriodCmp(dp, interval));
 
   const listed: [DataPoint, number][] = [];
@@ -224,7 +153,7 @@ export const filterDataPoints = (
 
 export const calcStatValue = (stat: Stat, activity: ActivityType, weekStart: WeekStart) => {
   const today = appToday();
-  const interval = statPeriodInterval(stat.filter.period, today, dataExtent(activity.dataPoints, today), weekStart);
+  const interval = periodInterval(stat.filter.period, today, dataExtent(activity.dataPoints, today), weekStart);
   const periodSlice = findZeroSlice(activity.dataPoints, (dp: DataPoint) => statPeriodCmp(dp, interval));
 
   const filteredValues: any[] = activity.dataPoints
@@ -399,33 +328,6 @@ export const extractStatValue = (
     value = periodValues[periodValues.length - 1];
   }
   return Number.isFinite(value) ? value : null;
-};
-
-export const periodToLabel = (period: StatPeriod): string => {
-  switch (period) {
-    case "today":
-      return "Today";
-    case "this_week":
-      return "This Week";
-    case "this_month":
-      return "This Month";
-    case "this_quarter":
-      return "This Quarter";
-    case "this_year":
-      return "This Year";
-    case "last_7_days":
-      return "Last 7 Days";
-    case "last_30_days":
-      return "Last 30 Days";
-    case "last_90_days":
-      return "Last 90 Days";
-    case "last_365_days":
-      return "Last 365 Days";
-    case "last_active_day":
-      return "Last Active Day";
-    case "all_time":
-      return "All Time";
-  }
 };
 
 export const valueToLabel = (value: StatValue): string => {

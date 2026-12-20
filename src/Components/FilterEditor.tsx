@@ -4,16 +4,16 @@ import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import {
   ActivityType,
   DataFilter,
-  ISODate,
   SortDirection,
+  State,
   StatPeriod,
   SubUnit,
   TagFilter,
   ValueConstraint,
-  allStatPeriods,
-  dayFromISO,
 } from "../Model/StoreTypes";
-import { formatDate, periodToLabel } from "../Model/Activity";
+import useStore from "../Model/Store";
+import { useToday } from "../Model/useToday";
+import PeriodEditor from "./PeriodEditor";
 import { numberToString, renderUnit, stringToNumber } from "../Model/Unit";
 import DropdownMenu from "./DropdownMenu";
 import TagGroupSelector from "./TagGroupSelector";
@@ -95,15 +95,12 @@ const FilterEditor = ({
   onChange,
   showSort = false,
   showPeriod = false,
-  day,
 }: {
   activity: ActivityType;
   value: DataFilter;
   onChange: (filter: DataFilter) => void;
   showSort?: boolean;
   showPeriod?: boolean;
-  // The data list pinned to one day, which the period does not apply to
-  day?: ISODate;
 }) => {
   const theme = useAppTheme(activity.color);
   const subUnits = filterSubUnits(activity);
@@ -123,7 +120,8 @@ const FilterEditor = ({
     ),
   );
   const palette = useThemePalette();
-  const [periodMenuVisible, setPeriodMenuVisible] = React.useState(false);
+  const today = useToday();
+  const weekStart = useStore((state: State) => state.weekStart);
   const [sortMenuVisible, setSortMenuVisible] = React.useState(false);
 
   const setBound = (subUnitName: string | null, end: "min" | "max", text: string) => {
@@ -234,21 +232,14 @@ const FilterEditor = ({
       )}
 
       {showPeriod && (
-        <Section title="Date">
-          <DropdownMenu
-            options={allStatPeriods.map((p: StatPeriod) => ({ key: p, label: periodToLabel(p) }))}
-            selectedKey={value.period}
-            onSelect={(key: string) => onChange({ ...value, period: key as StatPeriod })}
-            visible={periodMenuVisible}
-            setVisible={setPeriodMenuVisible}
-            label="Period"
+        <Section title="Period">
+          <PeriodEditor
+            period={value.period}
+            onChange={(period: StatPeriod) => onChange({ ...value, period })}
+            today={today}
+            weekStart={weekStart}
             theme={theme}
           />
-          {day !== undefined && (
-            <Text style={{ color: theme.onSurfaceVariant, fontSize: 12 }}>
-              The list is pinned to {formatDate(dayFromISO(day))}, so the period is not applied to it.
-            </Text>
-          )}
         </Section>
       )}
 

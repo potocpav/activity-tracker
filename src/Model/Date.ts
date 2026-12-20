@@ -38,6 +38,9 @@ export type Year = { readonly type: "year"; readonly value: number };
 /** Anything `add`, `sub`, `firstDay` and `lastDay` work on. */
 export type Period = Day | Week | Month | Quarter | Year;
 
+/** The kinds of period: "day", "week", "month", "quarter" or "year". */
+export type PeriodUnit = Period["type"];
+
 /** Calendar fields of a definite day. */
 export type DayParts = { readonly year: number; readonly month: number; readonly dayOfMonth: number };
 
@@ -283,7 +286,29 @@ export const year = (value: Day): Year => ({
   value: isDefinite(value) ? yearValueOfDay(value.value) : value.value,
 });
 
+/** The period of the given kind that contains a day; `weekStart` only matters for weeks. */
+export const periodOf = (unit: PeriodUnit, weekStart: WeekStart, value: Day): Period => {
+  switch (unit) {
+    case "day":
+      return value;
+    case "week":
+      return week(weekStart, value);
+    case "month":
+      return month(value);
+    case "quarter":
+      return quarter(value);
+    case "year":
+      return year(value);
+  }
+};
+
 // --- comparison ------------------------------------------------------------
+
+/**
+ * How many periods `to` lies after `from`, both of the same kind (and, for weeks, the
+ * same week start): positive when `to` is later, zero for the same period.
+ */
+export const periodsBetween = <P extends Period>(from: P, to: P): number => to.value - from.value;
 
 /**
  * Days from `from` to `to`: positive when `to` is the later one, zero for the same day.

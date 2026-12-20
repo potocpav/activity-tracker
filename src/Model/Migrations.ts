@@ -5,6 +5,7 @@ import { normalizeLegacyState } from "./Normalize";
 import { migrateActivityFilters, migrateNoteSearch } from "./Filter";
 import { migrateTagGroups } from "./Tags";
 import { migrateColorGroups } from "./Coloring";
+import { migratePeriods } from "./Period";
 
 /**
  * Gives a uuid to every tab, activity and data point that lacks one, in place. Works on
@@ -22,7 +23,7 @@ const fillMissingUuidsLegacy = (persisted: any) => {
   });
 };
 
-export const version = 46;
+export const version = 47;
 
 export const migrate = (persisted: any, version: number) => {
   if (version < 6) {
@@ -253,6 +254,10 @@ export const migrate = (persisted: any, version: number) => {
   if (version < 46) {
     // Calendars and graphs can be colored by a tag group; none is, to start with
     Object.values(persisted.activities as Record<string, any>).forEach(migrateColorGroups);
+  }
+  if (version < 47) {
+    // Periods are relative or absolute runs of calendar units, instead of a fixed list
+    Object.values(persisted.activities as Record<string, any>).forEach(migratePeriods);
   }
   return persisted;
 };

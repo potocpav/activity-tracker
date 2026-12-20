@@ -11,7 +11,8 @@ import {
   State,
 } from "../Model/StoreTypes";
 import { findZeroSlice, dayCmp, extractStatValue, binStart, FUTURE_HORIZON_DAYS } from "../Model/Activity";
-import { extractValue, shownValue } from "../Model/Filter";
+import { extractValue, listFilterOf, shownValue } from "../Model/Filter";
+import { absolutePeriod } from "../Model/Period";
 import { ColorPoint, colorHowOfStat, colorShares } from "../Model/Coloring";
 import { shareColor } from "./TagColoring";
 import { requiredTags } from "../Model/Tags";
@@ -125,7 +126,11 @@ const WeekColumnImpl: React.FC<WeekColumnProps> = ({
             }}
             onPress={() => {
               if (hasData) {
-                navigation.navigate("ActivityData", { activityUuid, day: dayToISO(day) });
+                // The day's points as this calendar counts them
+                navigation.navigate("ActivityData", {
+                  activityUuid,
+                  filter: listFilterOf(filter, absolutePeriod("day", day, day, weekStart)),
+                });
               } else {
                 navigation.navigate("EditDataPoint", {
                   activityUuid,
