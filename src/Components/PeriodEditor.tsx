@@ -13,7 +13,7 @@ import {
   changeUnit,
   dateRangeLabel,
   dragSteps,
-  addEnd,
+  resetEnd,
   dropEnd,
   isUnitPeriod,
   periodEnds,
@@ -113,6 +113,7 @@ const Stepper = ({
   onStep,
   onDragStep,
   onDragEnd,
+  onReset,
   onPressText,
   theme,
 }: {
@@ -122,6 +123,8 @@ const Stepper = ({
   // While dragging, steps only show; the period changes when the finger lifts
   onDragStep: (n: number) => void;
   onDragEnd: () => void;
+  // Back to today, this week, …; null when already there
+  onReset: (() => void) | null;
   onPressText: (() => void) | null;
   theme: Theme;
 }) => {
@@ -175,6 +178,21 @@ const Stepper = ({
           </Pressable>
         )}
         <ArrowButton icon="chevron-right" label="Later" onPress={() => onStep(1)} theme={theme} />
+        <Pressable
+          onPress={onReset ?? undefined}
+          disabled={onReset === null}
+          accessibilityRole="button"
+          accessibilityLabel="Reset to today"
+          accessibilityState={{ disabled: onReset === null }}
+          android_ripple={{ color: theme.elevation3, borderless: true }}
+          style={styles.reset}
+        >
+          <MaterialCommunityIcons
+            name="refresh"
+            size={22}
+            color={onReset === null ? theme.onSurfaceDisabled : theme.onSurfaceVariant}
+          />
+        </Pressable>
       </View>
     </GestureDetector>
   );
@@ -389,6 +407,10 @@ const PeriodEditor = ({
             onStep={(n) => step(showUntil ? end : null, n, false)}
             onDragStep={(n) => step(showUntil ? end : null, n, true)}
             onDragEnd={endDrag}
+            onReset={(() => {
+              const reset = resetEnd(period, showUntil ? end : null, today, weekStart);
+              return reset.from === period.from && reset.to === period.to ? null : () => onChange(reset);
+            })()}
             onPressText={onPressText(end)}
             theme={theme}
           />
@@ -397,7 +419,7 @@ const PeriodEditor = ({
       <View style={{ alignItems: "center", gap: 4 }}>
         <Pressable
           onPress={() => {
-            onChange(showUntil ? dropEnd(period) : addEnd(period, today, weekStart));
+            if (showUntil) onChange(dropEnd(period));
             setShowUntil(!showUntil);
           }}
           accessibilityRole="button"
@@ -439,6 +461,12 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 2,
+  },
+  reset: {
+    width: 32,
+    height: 40,
+    alignItems: "center",
+    justifyContent: "center",
   },
   arrow: {
     width: 44,

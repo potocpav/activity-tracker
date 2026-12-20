@@ -252,14 +252,18 @@ describe("migratePeriods", () => {
   });
 });
 
-describe("addEnd", () => {
-  test("runs to the unit holding today", () => {
-    assert.deepEqual(P.addEnd(rel("week", -3), today, "monday"), rel("week", -3, 0));
-    assert.deepEqual(P.addEnd(abs("month", "2026-06-01"), today, "monday"), abs("month", "2026-06-01", "2026-12-01"));
+describe("resetEnd", () => {
+  test("sets a single period to the unit holding today", () => {
+    assert.deepEqual(P.resetEnd(rel("week", -3), null, today, "monday"), rel("week", 0));
+    assert.deepEqual(P.resetEnd(abs("year", "2028-01-01"), null, today, "monday"), abs("year", "2026-01-01"));
   });
 
-  test("starts at today when the period is in the future", () => {
-    assert.deepEqual(P.addEnd(rel("day", 2), today, "monday"), rel("day", 0, 0));
-    assert.deepEqual(P.addEnd(abs("year", "2028-01-01"), today, "monday"), abs("year", "2026-01-01", "2026-01-01"));
+  test("sets one end of a range, pushing the other", () => {
+    assert.deepEqual(P.resetEnd(rel("month", -6, -2), "to", today, "monday"), rel("month", -6, 0));
+    assert.deepEqual(P.resetEnd(rel("day", 2, 5), "to", today, "monday"), rel("day", 0, 0));
+    assert.deepEqual(
+      P.resetEnd(abs("month", "2026-06-01", "2026-08-01"), "from", today, "monday"),
+      abs("month", "2026-12-01", "2026-12-01"),
+    );
   });
 });
