@@ -6,12 +6,13 @@ import { ActivityType, State, dayToISO } from "../Model/StoreTypes";
 import * as D from "../Model/Date";
 import ActivitySummary from "./ActivitySummary";
 import type { Reveal } from "../Components/FilterActions";
-import { File, Paths, EncodingType } from "expo-file-system";
-import * as Sharing from "expo-sharing";
 import { useAppTheme } from "../Model/Theme";
 import { SystemBars } from "../Components/SystemBars";
 import Hint from "../Components/Hint";
-import { activityCsv, csvFileName } from "../Model/Csv";
+import { activityCsv, csvFileName, fileSlug } from "../Model/Csv";
+import { exportFile } from "../Model/BackupFormat";
+import { appVersion, shareFile, shareJson } from "../Model/DataFiles";
+import { version } from "../Model/Migrations";
 import DraftNotes from "../Components/DraftNotes";
 import { BleScaleIcon, ButtonRow, DotsIconButton, EditIconButton, PlusIconButton, Button } from "../Components/Element";
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
@@ -71,25 +72,27 @@ const ActivityInner: React.FC<{
     );
   };
 
-  const exportActivityCsv = async () => {
-    const csv = activityCsv(activity);
+  const exportActivityCsv = () =>
+    shareFile(csvFileName(activity.name, dayToISO(D.today())), activityCsv(activity), "text/csv", "Export CSV");
 
-    // save to file and share
-    const file = new File(Paths.cache, csvFileName(activity.name, dayToISO(D.today())));
-
-    try {
-      if (file.exists) {
-        file.delete();
-      }
-      file.create(); // can throw an error if the file already exists or no permission to create it
-      file.write(csv, { encoding: EncodingType.UTF8 });
-
-      await Sharing.shareAsync(file.uri, {
-        dialogTitle: "Export Activity",
-        mimeType: "text/csv",
-      });
-    } catch (error) {
-      console.error(error);
+  // The activity with its tab and the format notes, for an AI chat to read or edit
+  const shareActivityJson = () => {
+    const share = () => {
+      const tabs = useStore.getState().tabs;
+      const data = exportFile(tabs, [activity], null, version, appVersion);
+      shareJson(`${fileSlug(activity.name)}-${dayToISO(D.today())}.json`, data, "Share JSON");
+    };
+    if (activity.locked) {
+      Alert.alert(
+        "Share a locked activity?",
+        "The file holds all of this activity's data, readable by anyone it reaches.",
+        [
+          { text: "Cancel", style: "cancel" },
+          { text: "Share", onPress: share },
+        ],
+      );
+    } else {
+      share();
     }
   };
 
@@ -178,6 +181,14 @@ const ActivityInner: React.FC<{
             }}
             leadingIcon="file-export"
             title="Export CSV"
+          />
+          <Menu.Item
+            onPress={() => {
+              setMenuVisible(false);
+              shareActivityJson();
+            }}
+            leadingIcon="code-json"
+            title="Share JSON"
           />
         </Menu>
       </View>

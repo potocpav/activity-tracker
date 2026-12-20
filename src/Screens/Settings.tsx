@@ -2,18 +2,17 @@ import { Fragment, useEffect } from "react";
 import { ScrollView, ToastAndroid, Alert, Linking } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import useStore, { partialize } from "../Model/Store";
-import { version, migrate } from "../Model/Migrations";
-import { readBackup } from "../Model/Restore";
-import { newUuid } from "../Model/Uuid";
-import { File, Paths, EncodingType } from "expo-file-system";
+import { version } from "../Model/Migrations";
+import { exportFileName, fullBackupFile } from "../Model/BackupFormat";
+import { appVersion, importFromClipboard, importFromFile, shareJson } from "../Model/DataFiles";
+import { File } from "expo-file-system";
 import * as DocumentPicker from "expo-document-picker";
-import * as Sharing from "expo-sharing";
 import { useAppTheme } from "../Model/Theme";
 import { Button, Switch } from "../Components/Element";
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { ListSection, ListItem, ListIcon } from "../Components/List";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { allHints, ActivityType, Unit, NewActivity, dayToISO, defaultDataFilter } from "../Model/StoreTypes";
+import { allHints, Unit, NewActivity, dayToISO, defaultDataFilter } from "../Model/StoreTypes";
 import * as D from "../Model/Date";
 import { SystemBars } from "../Components/SystemBars";
 import * as SQLite from "expo-sqlite";
@@ -86,54 +85,10 @@ const Settings = () => {
   // so the toggle needs no authentication.
   const toggleExportLockedActivities = () => setExportLockedActivities(!exportLockedActivities);
 
-  const exportData = async () => {
-    const exported = exportLockedActivities
-      ? state
-      : {
-          ...state,
-          activities: Object.fromEntries(
-            Object.entries(state.activities).filter(([_, activity]) => !(activity as ActivityType).locked),
-          ),
-        };
-    const data = JSON.stringify({ ...partialize(exported), version: version }, null, 2);
-    const file = new File(Paths.cache, `activities-${dayToISO(D.today())}.json`);
-    try {
-      if (file.exists) {
-        file.delete();
-      }
-      file.create(); // can throw an error if the file already exists or no permission to create it
-      file.write(data, { encoding: EncodingType.UTF8 });
-
-      await Sharing.shareAsync(file.uri, {
-        dialogTitle: "Export Activities",
-        mimeType: "application/json",
-      });
-    } catch (error) {
-      console.error(error);
-    }
-    if (file.exists) {
-      file.delete();
-    }
-  };
-
-  // Picks a backup file and opens the Restore Backup screen, which shows what restoring it would do
-  const restoreFromBackup = async () => {
-    const result = await DocumentPicker.getDocumentAsync({
-      type: "application/json",
-      copyToCacheDirectory: true,
-    });
-    if (result.canceled) {
-      return;
-    }
-    const asset = result.assets[0];
-    try {
-      const json = JSON.parse(await new File(asset.uri).text());
-      const { backup, problems, warnings } = readBackup(json, version, migrate, newUuid);
-      (navigation as any).navigate("RestoreBackup", { fileName: asset.name, backup, problems, warnings });
-    } catch (error) {
-      console.error(error);
-      Alert.alert("Can't read the backup", (error as Error).message);
-    }
+  // Everything, locked activities and deletion records included: for moving to another phone
+  const fullBackup = async () => {
+    const data = fullBackupFile(partialize(state), version, appVersion);
+    await shareJson(exportFileName("backup", dayToISO(D.today())), data, "Full Backup");
   };
 
   const importLoopHabitTrackerData = async () => {
@@ -257,7 +212,7 @@ const Settings = () => {
             />
             <ListItem
               title="Export locked activities"
-              description="When off, locked activities are left out of the data export."
+              description="When off, Export Data doesn't offer locked activities. Full Backup always includes them."
               onPress={toggleExportLockedActivities}
               icon="file-lock"
               right={<Switch value={exportLockedActivities} onValueChange={toggleExportLockedActivities} />}
@@ -273,26 +228,44 @@ const Settings = () => {
               right={<ListIcon name="chevron-right" />}
             />
             <ListItem
-              title="Data Export"
-              description={
-                exportLockedActivities
-                  ? "Generate a backup file that contains all your data. This file can be imported back."
-                  : "Generate a backup file that contains all your data except locked activities. This file can be imported back."
-              }
+              title="Export Data"
+              description="Choose activities to share, or to analyse or edit in an AI chat."
               icon="upload"
-              onPress={() => (exportLockedActivities ? withAuthentication(exportData) : exportData())}
+              onPress={() => navigation.navigate("ExportData" as never)}
+              right={<ListIcon name="chevron-right" />}
+            />
+            <ListItem
+              title="Import from File"
+              description="Bring back exported or edited data: choose what to change before anything does."
+              icon="file-import"
+              onPress={() => importFromFile(navigation)}
+            />
+            <ListItem
+              title="Import from Clipboard"
+              description="Paste data copied from an AI chat's answer, code block and all."
+              icon="clipboard-arrow-down"
+              onPress={() => importFromClipboard(navigation)}
+            />
+          </ListSection>
+
+          <ListSection title="Backup">
+            <ListItem
+              title="Full Backup"
+              description="Save everything, locked activities included, to move to another phone or keep safe."
+              icon="content-save-all"
+              onPress={() => withAuthentication(fullBackup)}
+            />
+            <ListItem
+              title="Restore from Backup"
+              description="Choose which activities and settings to restore from a backup file."
+              icon="backup-restore"
+              onPress={() => importFromFile(navigation)}
             />
             <ListItem
               title="Import from Loop Habit Tracker"
               description="Import habits from a Loop Habit Tracker backup file."
               icon="refresh"
               onPress={importLoopHabitTrackerData}
-            />
-            <ListItem
-              title="Restore from Backup"
-              description="Choose which activities and settings to restore from a backup file."
-              icon="backup-restore"
-              onPress={restoreFromBackup}
             />
           </ListSection>
 

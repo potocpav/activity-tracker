@@ -9,7 +9,12 @@ import type { ActivityTab, ActivityType } from "./StoreTypes";
 const STORE_VERSION = 47;
 
 const tab: ActivityTab = { uuid: "t1", name: "Sport", order: "a0" };
-const filter = { tagFilters: [{ groupUuid: "g1", tags: ["OS", null] }], valueConstraints: [{ subUnit: null, min: 1, max: null }], onlyWithNote: false, noteSearch: "" };
+const filter = {
+  tagFilters: [{ groupUuid: "g1", tags: ["OS", null] }],
+  valueConstraints: [{ subUnit: null, min: 1, max: null }],
+  onlyWithNote: false,
+  noteSearch: "",
+};
 
 /** An activity using every field the app writes */
 const climbing: ActivityType = {
@@ -20,10 +25,21 @@ const climbing: ActivityType = {
   dataPoints: [{ uuid: "p1", date: "2026-12-01", value: 6.5, note: "nice", tags: ["OS"] }],
   tagGroups: [{ uuid: "g1", tags: [{ uuid: "tg1", name: "OS", color: 7 }] }],
   color: 3,
-  stats: [{ label: "Max", value: "max", subUnit: null, filter: { ...filter, period: { type: "relative", unit: "month", from: 0, to: 0 } } }],
+  stats: [
+    {
+      label: "Max",
+      value: "max",
+      subUnit: null,
+      filter: { ...filter, period: { type: "relative", unit: "month", from: 0, to: 0 } },
+    },
+  ],
   calendars: [{ label: "Days", value: "max", subUnit: null, filter, colorGroup: "g1" }],
   graphs: [{ label: "Grades", filter, subUnit: null, graphType: "box", binSize: "month", colorGroup: null }],
-  dataFilter: { ...filter, period: { type: "absolute", unit: "day", from: "2026-12-01", to: "2026-12-01" }, sort: { key: "date", subUnit: null, direction: "descending" } },
+  dataFilter: {
+    ...filter,
+    period: { type: "absolute", unit: "day", from: "2026-12-01", to: "2026-12-01" },
+    sort: { key: "date", subUnit: null, direction: "descending" },
+  },
   special: null,
   locked: false,
   tabUuid: "t1",
@@ -113,7 +129,12 @@ describe("format notes", () => {
   });
 
   test("never reach the restored data", () => {
-    const { backup, problems } = readBackup(JSON.parse(JSON.stringify(file)), STORE_VERSION, (json) => json, () => "gen");
+    const { backup, problems } = readBackup(
+      JSON.parse(JSON.stringify(file)),
+      STORE_VERSION,
+      (json) => json,
+      () => "gen",
+    );
     assert.deepEqual(problems, []);
     assert.ok(!("_format" in backup!.model));
     assert.ok(!("_format" in backup!.settings));
@@ -135,5 +156,42 @@ describe("export files", () => {
   test("are named by kind and day", () => {
     assert.equal(B.exportFileName("backup", "2026-12-20"), "activities-backup-2026-12-20.json");
     assert.equal(B.exportFileName("export", "2026-12-20"), "activities-export-2026-12-20.json");
+  });
+});
+
+describe("exportRows", () => {
+  test("lists activities by tab, leaving locked ones out unless asked", () => {
+    const later: ActivityTab = { uuid: "t0", name: "First", order: "a" };
+    const locked = { ...gym, uuid: "a3", name: "Diary", locked: true, order: "b" };
+    const first = { ...climbing, uuid: "a4", tabUuid: "t0" };
+    const activities = { a1: climbing, a3: locked, a4: first };
+    assert.deepEqual(
+      B.exportRows([tab, later], activities, false).map((r) => [r.tabName, r.uuid]),
+      [
+        ["First", "a4"],
+        ["Sport", "a1"],
+      ],
+    );
+    assert.deepEqual(
+      B.exportRows([tab, later], activities, true).map((r) => r.uuid),
+      ["a4", "a1", "a3"],
+    );
+  });
+});
+
+describe("extractJson", () => {
+  test("reads plain JSON, a code block from a chat, or the outermost braces", () => {
+    assert.deepEqual(B.extractJson(' {"version": 47} '), { version: 47 });
+    assert.deepEqual(
+      B.extractJson('Here is the merged file:\n\n```json\n{"version": 47, "tabs": []}\n```\n\nRestore it with…'),
+      { version: 47, tabs: [] },
+    );
+    assert.deepEqual(B.extractJson('Sure! {"version": 47} Done.'), { version: 47 });
+  });
+
+  test("gives null for anything else", () => {
+    assert.equal(B.extractJson("hello"), null);
+    assert.equal(B.extractJson("[1, 2]"), null);
+    assert.equal(B.extractJson("{ broken"), null);
   });
 });

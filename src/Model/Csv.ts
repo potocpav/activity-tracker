@@ -83,7 +83,8 @@ const valueColumns = (name: string, unit: SubUnit, value: (point: DataPoint) => 
 
 const emptyAsNull = (text: string): string | null => (text === "" ? null : text);
 
-const numberOf = (value: unknown): number | null => (typeof value === "number" && Number.isFinite(value) ? value : null);
+const numberOf = (value: unknown): number | null =>
+  typeof value === "number" && Number.isFinite(value) ? value : null;
 
 /** The table's rows, the header first */
 export const csvRows = (activity: ActivityType): Cell[][] => {
@@ -123,10 +124,13 @@ export const renderCsv = (rows: Cell[][]): string => rows.map((row) => row.map(r
 
 export const activityCsv = (activity: ActivityType): string => renderCsv(csvRows(activity));
 
-/** "climbing-2026-12-20.csv": the activity's name, plain, and the day */
-export const csvFileName = (activityName: string, date: string): string => {
+/** An activity's name as a file name: "Běh & plavání!" → "beh-plavani" */
+export const fileSlug = (activityName: string): string => {
   const slug = normalizeText(activityName)
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
-  return `${slug === "" ? "activity" : slug}-${date}.csv`;
+  return slug === "" ? "activity" : slug;
 };
+
+/** "climbing-2026-12-20.csv": the activity's name, plain, and the day */
+export const csvFileName = (activityName: string, date: string): string => `${fileSlug(activityName)}-${date}.csv`;

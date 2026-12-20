@@ -118,21 +118,28 @@ export type CheckedImport = {
 };
 
 /** Fixes the tabs and activities of an imported file, listing what it fixed */
-export const checkImport = (rawTabs: any[], rawActivities: Record<string, any>, newUuid: () => string): CheckedImport => {
+export const checkImport = (
+  rawTabs: any[],
+  rawActivities: Record<string, any>,
+  newUuid: () => string,
+): CheckedImport => {
   const warnings: string[] = [];
   const tabWarnings = new Warnings();
   const tabs: ActivityTab[] = rawTabs.map((raw: any) => {
     const tab = pick(raw, TAB_KEYS, (key) => tabWarnings.add(`unknown field '${key}' (ignored)`));
     return tab as ActivityTab;
   });
-  warnings.push(...tabWarnings.list((message, count) => `Tabs: ${count === 1 ? "a tab had" : `${count} tabs had`} ${message}.`));
+  warnings.push(
+    ...tabWarnings.list((message, count) => `Tabs: ${count === 1 ? "a tab had" : `${count} tabs had`} ${message}.`),
+  );
 
   const activities: Record<string, ActivityType> = {};
   // Activities without a position go after the last one of their tab
   const lastOrder = new Map<string, string>();
   for (const raw of Object.values(rawActivities)) {
     const last = lastOrder.get(raw?.tabUuid);
-    if (typeof raw?.order === "string" && (last === undefined || raw.order > last)) lastOrder.set(raw.tabUuid, raw.order);
+    if (typeof raw?.order === "string" && (last === undefined || raw.order > last))
+      lastOrder.set(raw.tabUuid, raw.order);
   }
   for (const [key, raw] of Object.entries(rawActivities)) {
     const fixes = new Warnings();
@@ -147,7 +154,9 @@ export const checkImport = (rawTabs: any[], rawActivities: Record<string, any>, 
 
     // Groups and their tags
     activity.tagGroups = (activity.tagGroups as any[]).map((rawGroup): TagGroup => {
-      const group = pick(rawGroup, GROUP_KEYS, (field) => fixes.add(`a tag group had unknown field '${field}' (ignored)`));
+      const group = pick(rawGroup, GROUP_KEYS, (field) =>
+        fixes.add(`a tag group had unknown field '${field}' (ignored)`),
+      );
       if (typeof group.uuid !== "string") {
         group.uuid = newUuid();
         fixes.add("a tag group had no uuid; one was made");
@@ -170,7 +179,9 @@ export const checkImport = (rawTabs: any[], rawActivities: Record<string, any>, 
     activity.dataPoints = (activity.dataPoints as any[]).map((rawPoint): DataPoint => {
       const point = pick(rawPoint, POINT_KEYS, (field) => pointFixes.add(`unknown field '${field}' (ignored)`));
       if (typeof point.uuid !== "string" || seen.has(point.uuid)) {
-        pointFixes.add(typeof point.uuid !== "string" ? "no uuid; one was made" : "a uuid used twice; a new one was made");
+        pointFixes.add(
+          typeof point.uuid !== "string" ? "no uuid; one was made" : "a uuid used twice; a new one was made",
+        );
         point.uuid = newUuid();
       }
       seen.add(point.uuid);

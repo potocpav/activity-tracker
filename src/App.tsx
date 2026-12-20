@@ -17,6 +17,7 @@ import EditStat from "./Screens/EditStat";
 import EditFilter from "./Screens/EditFilter";
 import EditTabs from "./Screens/EditTabs";
 import RestoreBackup from "./Screens/RestoreBackup";
+import ExportData from "./Screens/ExportData";
 import BleConnectionModal from "./Components/BleConnectionModal";
 import DragUnlockOverlay from "./Components/DragUnlockOverlay";
 import { enableFreeze } from "react-native-screens";
@@ -79,6 +80,7 @@ const App = () => {
                   component={RestoreBackup as any}
                   options={{ title: "Restore Backup" }}
                 />
+                <Stack.Screen name="ExportData" component={ExportData} options={{ title: "Export Data" }} />
               </Stack.Group>
               <Stack.Group screenOptions={{ presentation: "modal" }}>
                 <Stack.Screen name="EditDataPoint" component={EditDataPoint} options={{ title: "Edit Data Point" }} />

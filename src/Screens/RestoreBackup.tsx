@@ -18,9 +18,9 @@ export type RestoreBackupParams = {
   warnings?: string[];
 };
 
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-const Checkbox = ({ checked, color }: { checked: boolean; color: string }) => (
+export const Checkbox = ({ checked, color }: { checked: boolean; color: string }) => (
   <MaterialCommunityIcons name={checked ? "checkbox-marked" : "checkbox-blank-outline"} size={24} color={color} />
 );
 
@@ -300,7 +300,7 @@ const RestoreBackup = ({ navigation, route }: { navigation: any; route: { params
   );
 };
 
-const getStyles = (theme: Theme) =>
+export const getStyles = (theme: Theme) =>
   StyleSheet.create({
     container: {
       flex: 1,

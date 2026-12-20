@@ -13,7 +13,13 @@ const gen = () => {
 };
 const tab = { uuid: "T", name: "Sport", order: "a0" };
 const groups = [
-  { uuid: "g1", tags: [{ uuid: "t1", name: "OS", color: 7 }, { uuid: "t2", name: "Flash", color: 3 }] },
+  {
+    uuid: "g1",
+    tags: [
+      { uuid: "t1", name: "OS", color: 7 },
+      { uuid: "t2", name: "Flash", color: 3 },
+    ],
+  },
   { uuid: "g2", tags: [{ uuid: "t3", name: "Indoor", color: 17 }] },
 ];
 
@@ -106,7 +112,10 @@ describe("checkImport", () => {
   test("maps hex colors to the nearest palette color", () => {
     assert.equal(nearestPaletteColor(lightPalette[11]), 11);
     assert.equal(nearestPaletteColor("#2E7D32"), 7); // a dark green
-    const raw = activity("a", { color: "#1976d2", tagGroups: [{ uuid: "g", tags: [{ uuid: "t", name: "X", color: 99 }] }] });
+    const raw = activity("a", {
+      color: "#1976d2",
+      tagGroups: [{ uuid: "g", tags: [{ uuid: "t", name: "X", color: 99 }] }],
+    });
     const checked = checkImport([tab], { a: raw }, gen());
     assert.equal(checked.activities.a.color, 11);
     assert.equal(checked.activities.a.tagGroups[0].tags[0].color, 0);
@@ -126,7 +135,10 @@ describe("checkImport", () => {
 
 describe("a partial file that merges two activities", () => {
   const act = (uuid: string, points: string[]) =>
-    ({ ...activity(uuid), dataPoints: points.map((date) => ({ uuid: `${uuid}-${date}`, date })) }) as unknown as ActivityType;
+    ({
+      ...activity(uuid),
+      dataPoints: points.map((date) => ({ uuid: `${uuid}-${date}`, date })),
+    }) as unknown as ActivityType;
   const local: Model = {
     tabs: [tab],
     activities: {
@@ -147,7 +159,10 @@ describe("a partial file that merges two activities", () => {
       version: 47,
       tabs: [tab],
       activities: {
-        a: { ...act("a", ["2026-12-01"]), dataPoints: [...act("a", ["2026-12-01"]).dataPoints, ...act("b", ["2026-12-02"]).dataPoints] },
+        a: {
+          ...act("a", ["2026-12-01"]),
+          dataPoints: [...act("a", ["2026-12-01"]).dataPoints, ...act("b", ["2026-12-02"]).dataPoints],
+        },
       },
       deletedActivities: [{ uuid: "b", deletedAt: "2026-12-20T10:00:00.000Z" }],
     };

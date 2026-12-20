@@ -1,5 +1,6 @@
 import type { ActivityTab, ActivityType, ClimbingGrade, SubUnit, Unit } from "./StoreTypes";
 import { darkPalette, lightPalette } from "./Color.ts";
+import { byOrder } from "./Order.ts";
 import { fontGrades, frenchGrades, stringToNumber, uiaaGrades, vScaleGrades, ydsGrades } from "./Unit.ts";
 
 /**
@@ -80,7 +81,8 @@ export const FIELDS: Record<string, string> = {
   "activities.*.calendars": "Calendars: {label, value (as in stats), subUnit, filter: PointFilter, colorGroup}.",
   "activities.*.graphs":
     "Graphs: {label, filter: PointFilter, subUnit, graphType: 'box'|'bar-count'|'bar-daily-mean'|'bar-sum', binSize: 'point'|'day'|'week'|'month'|'quarter'|'year', colorGroup}.",
-  "activities.*.dataFilter": "The data list's filter: PointFilter & {period, sort: {key: 'date'|'value', subUnit, direction}}.",
+  "activities.*.dataFilter":
+    "The data list's filter: PointFilter & {period, sort: {key: 'date'|'value', subUnit, direction}}.",
   deletedTabs: "Records of deletions {uuid, deletedAt}, so that restoring an older file does not bring them back.",
   deletedActivities: "Like deletedTabs, for activities. Add an activity here to delete it on restore.",
   deletedDataPoints: "Like deletedTabs, for data points.",
@@ -156,7 +158,8 @@ export const gradeTable = (grade: ClimbingGrade): string => {
 };
 
 const gradesOf = (unit: Unit): ClimbingGrade[] => {
-  const subUnits = unit.type === "single" ? [unit.unit] : unit.type === "multiple" ? unit.values.map((v) => v.unit) : [];
+  const subUnits =
+    unit.type === "single" ? [unit.unit] : unit.type === "multiple" ? unit.values.map((v) => v.unit) : [];
   return subUnits.flatMap((sub) => (sub.type === "climbing_grade" ? [sub.grade] : []));
 };
 
@@ -212,3 +215,56 @@ export const exportFile = (
 
 /** "activities-backup-2026-12-20.json" / "activities-export-2026-12-20.json" */
 export const exportFileName = (kind: "backup" | "export", date: string) => `activities-${kind}-${date}.json`;
+
+export type ExportRow = {
+  uuid: string;
+  name: string;
+  color: number;
+  locked: boolean;
+  tabUuid: string;
+  tabName: string;
+};
+
+/** The activities Export Data offers, by tab and in order; locked ones only when they may be exported */
+export const exportRows = (
+  tabs: ActivityTab[],
+  activities: Record<string, ActivityType>,
+  includeLocked: boolean,
+): ExportRow[] =>
+  byOrder(tabs).flatMap((tab) =>
+    byOrder(Object.values(activities).filter((a) => a.tabUuid === tab.uuid && (includeLocked || !a.locked))).map(
+      (activity) => ({
+        uuid: activity.uuid,
+        name: activity.name,
+        color: activity.color,
+        locked: activity.locked,
+        tabUuid: tab.uuid,
+        tabName: tab.name,
+      }),
+    ),
+  );
+
+/**
+ * The JSON in pasted or shared text: the whole text, a fenced code block (as AI chats
+ * answer), or the outermost braces. Null when none of these parses to an object.
+ */
+export const extractJson = (text: string): Record<string, unknown> | null => {
+  const parse = (candidate: string) => {
+    try {
+      const json = JSON.parse(candidate);
+      return typeof json === "object" && json !== null && !Array.isArray(json) ? json : null;
+    } catch {
+      return null;
+    }
+  };
+  const candidates = [
+    text.trim(),
+    ...[...text.matchAll(/```[a-zA-Z]*\s*\n([\s\S]*?)```/g)].map((match) => match[1]),
+    text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1),
+  ];
+  for (const candidate of candidates) {
+    const json = parse(candidate);
+    if (json !== null) return json;
+  }
+  return null;
+};

@@ -16,10 +16,11 @@ describe("csvRows", () => {
       { uuid: "g2", tags: [tag("Indoor")] },
     ];
     const rows = C.csvRows(
-      activity({ type: "single", unit: { type: "weight", unit: "kg" } }, [
-        point("2026-12-01", { value: 72.5, tags: ["Flash", "Indoor"], note: "good" }),
-        point("2026-12-02"),
-      ], groups),
+      activity(
+        { type: "single", unit: { type: "weight", unit: "kg" } },
+        [point("2026-12-01", { value: 72.5, tags: ["Flash", "Indoor"], note: "good" }), point("2026-12-02")],
+        groups,
+      ),
     );
     assert.deepEqual(rows, [
       ["Date", "Value (kg)", "Note", "Tags: OS / Flash / RP", "Tags: Indoor"],
