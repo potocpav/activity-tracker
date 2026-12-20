@@ -9,6 +9,7 @@
 - [ ] Performance improvements
   - [ ] Debug BLE Input performance
 - [ ] Optimize for tablets
+- [ ] Automatic backups
 - [ ] Minor features
   - [ ] Remember last tags for each activity
   - [ ] BLE Input font size debugging
@@ -28,6 +29,12 @@
 - New period editor for stats and the data list: all time or the last active day, or days, weeks, months, quarters or years, either relative to today (Last month, In 2 weeks) or absolute (June 2026), optionally from one to another; drag sideways over a period to scroll it
 - A calendar day, a graph selection ("Show points"), a tag conflict and "Show data" open the data list with their own filter, leaving the data list's saved filter alone
 - Leaving the data point editor with changes asks to discard them. Unsaved input left behind otherwise (e.g. the app killed) is kept as a draft, up to 5 per activity, shown on the activity screen to open again or delete
+- Export CSV has a single header row naming each value with its unit, climbing grades as written and as numbers, rating labels, notes, and a column per tag group
+- Exported files describe their own format, so AI chats can read and edit them; see the FAQ
+- Settings: Export Data picks the activities (and settings) to export; Full Backup saves everything; Import from File and Import from Clipboard bring edited data back through the Restore Backup screen
+- Share an activity as JSON from its ⋯ menu
+- Open or share JSON files and text to Activities from other apps
+- Importing fixes small slips in edited files (unknown fields, missing uuids, stray tags, hex colors) and lists what it fixed
 
 ### 4.0.0 (2026-12-19)
 

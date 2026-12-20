@@ -78,11 +78,11 @@
       Other apps are not supported yet. As a workaround, you can try importing data by hand.
       This approach requires manual JSON data manipulation, and may not work in all cases.
     </p>
-    <ol>
-      <li>Export a data backup from Activity Tracker Settings,</li>
-      <li>Carefully manipulate the backup file to add the required data, preserving its structure,</li>
-      <li>Import the backup file back into Activity Tracker.</li>
-    </ol>
+    <p>
+      The easiest way is to let an AI chat do the conversion: export an activity, give the chat the
+      file together with the other app's export, and import its answer.
+      See <a href="#q5">How to analyse or edit my data with an AI chat?</a>
+    </p>
 
     <h3 id="q4">How to note yes/no/missing activities?</h3>
 
@@ -95,6 +95,44 @@
 
     <p>
       Graphs and calendars can then be set up to only show the data points marked with the "Yes" tag.
+    </p>
+
+    <h3 id="q5">How to analyse or edit my data with an AI chat?</h3>
+
+    <p>
+      <b>To analyse or plot data</b>, open an activity, tap ⋯ and choose <b>Export CSV</b>.
+      The table has a column for the date, one for each value with its unit in the header,
+      the note, and one per tag group. Spreadsheets and AI chats read it as it is.
+    </p>
+    <p>
+      <b>To edit data</b>, for example to merge two activities, rename tags or convert data from another app,
+      choose <b>Export Data</b> in Settings and pick the activities, or <b>Share JSON</b> in an activity's ⋯ menu.
+      The file starts with a description of its own format, so the chat knows how to edit it.
+      Ask for the whole changed file back.
+    </p>
+    <p><b>To get the result back</b>:</p>
+    <ul>
+      <li>copy the chat's answer and choose <b>Import from Clipboard</b> in Settings (the code block is found in the answer), or</li>
+      <li>share the file to Activities, open it with Activities, or choose <b>Import from File</b>.</li>
+    </ul>
+    <p>
+      Either way, nothing changes until you confirm. The Restore Backup screen shows which activities are new,
+      changed or deleted, lets you choose among them, and lists anything the app fixed in the file
+      (such as unknown fields or tags outside any tag group). Keep <b>Keep extra activities</b> on
+      when the file holds only some of your activities.
+    </p>
+    <p>Tips:</p>
+    <ul>
+      <li>Export only the activities the task needs.</li>
+      <li>Ask the chat to keep the uuids of what it keeps: that is how changes are matched to your data.</li>
+      <li>To merge activities, ask it to move the points into one of them and to list the other in <code>deletedActivities</code>.</li>
+    </ul>
+    <p>
+      <b>Privacy:</b> whatever you give an AI chat leaves your phone and is handled by the chat's provider.
+      Locked activities are not offered unless "Export locked activities" is on in Settings.
+    </p>
+    <p>
+      To move all your data to another phone, use <b>Full Backup</b> instead, and <b>Restore from Backup</b> on the new phone.
     </p>
   </main>
 
