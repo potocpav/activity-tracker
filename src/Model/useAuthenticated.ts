@@ -3,6 +3,7 @@ import { AppState, ToastAndroid } from "react-native";
 import * as LocalAuthentication from "expo-local-authentication";
 import * as ScreenCapture from "expo-screen-capture";
 import useStore from "./Store";
+import RecentsScreenshot from "../../modules/recents-screenshot";
 
 let authenticated = false;
 const listeners = new Set<() => void>();
@@ -17,12 +18,23 @@ const subscribe = (listener: () => void) => {
 
 const getSnapshot = () => authenticated;
 
-// Blanket ban on screenshots and screen recording while authenticated: any screen can
-// be showing locked data at that point. Sets FLAG_SECURE on Android, which also blanks
-// the app switcher preview.
-const setScreenCaptureAllowed = (allowed: boolean) => {
-  const call = allowed ? ScreenCapture.allowScreenCaptureAsync() : ScreenCapture.preventScreenCaptureAsync();
-  call.catch((error) => console.error("Could not change the screen capture setting", error));
+/**
+ * Keeps locked data out of the app switcher while authenticated: any screen can be showing
+ * it then. On Android 13+ only the app switcher's picture is turned off, so screenshots
+ * still work. Older versions can't do that alone, so there screenshots and screen recording
+ * are blocked too (FLAG_SECURE), which also blanks the picture.
+ *
+ * The picture is taken as the app leaves the foreground, before JavaScript hears of it, so
+ * protection goes on at unlocking and comes off only once locked content is gone: at a
+ * manual lock, or back in the foreground after the lock on leaving.
+ */
+const setLockedContentProtected = (protect: boolean) => {
+  const call = RecentsScreenshot.isSupported
+    ? RecentsScreenshot.setEnabled(!protect)
+    : protect
+      ? ScreenCapture.preventScreenCaptureAsync()
+      : ScreenCapture.allowScreenCaptureAsync();
+  call.catch((error) => console.error("Could not change the app switcher protection", error));
 };
 
 const setAuthenticated = (value: boolean) => {
@@ -38,7 +50,7 @@ const lockOnBackground = () => {
     if (state === "background") {
       setAuthenticated(false);
     } else if (state === "active") {
-      setScreenCaptureAllowed(true);
+      setLockedContentProtected(false);
     }
   });
 };
@@ -90,7 +102,7 @@ export const authenticate = async (): Promise<boolean> => {
   if (result.success) {
     setAuthenticated(true);
     lockOnBackground();
-    setScreenCaptureAllowed(false);
+    setLockedContentProtected(true);
     return true;
   }
   const message = errorMessage(result.error, forceBiometrics);
@@ -103,7 +115,7 @@ export const authenticate = async (): Promise<boolean> => {
 /** Lock the locked activities back up, without going through the OS prompt. */
 export const deauthenticate = () => {
   setAuthenticated(false);
-  setScreenCaptureAllowed(true);
+  setLockedContentProtected(false);
 };
 
 /**
