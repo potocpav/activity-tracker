@@ -89,7 +89,8 @@ const TagGroupSelector = (props: Props) => {
             })),
             {
               key: "none",
-              label: "None",
+              // For a single tag, "None" reads as its negation
+              label: group.tags.length === 1 ? "Not" : "None",
               color: theme.onSurfaceVariant,
               selected: allowed.includes(null),
               onPress: () => props.onChange(toggleMulti(props.filters, group.uuid, null)),
