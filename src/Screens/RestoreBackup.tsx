@@ -9,6 +9,7 @@ import { Theme, useAppTheme, useThemePalette, withAlpha } from "../Model/Theme";
 import { SystemBars } from "../Components/SystemBars";
 import Inset from "../Components/SafeAreaInset";
 import { authenticate } from "../Model/useAuthenticated";
+import TabStrip from "../Components/TabStrip";
 
 export type RestoreBackupParams = {
   fileName: string;
@@ -17,6 +18,12 @@ export type RestoreBackupParams = {
   // What reading the file fixed; listed, but restoring goes ahead
   warnings?: string[];
 };
+
+/** How many of each tab's activities are chosen, "2/5" */
+export const tabBadges = (groups: { tabUuid: string; rows: { uuid: string }[] }[], selected: Set<string>) =>
+  Object.fromEntries(
+    groups.map((g) => [g.tabUuid, `${g.rows.filter((row) => selected.has(row.uuid)).length}/${g.rows.length}`]),
+  );
 
 export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -122,6 +129,18 @@ const RestoreBackup = ({ navigation, route }: { navigation: any; route: { params
     if (group) group.rows.push(row);
     else groups.push({ tabUuid: row.tabUuid, tabName: row.tabName, rows: [row] });
   }
+  // One tab's activities show at a time
+  const [tabUuid, setTabUuid] = useState<string | null>(null);
+  const shown = groups.find((g) => g.tabUuid === tabUuid) ?? groups[0];
+  const setAll = (uuids: string[], on: boolean) =>
+    setSelected((current) => {
+      const next = new Set(current);
+      for (const uuid of uuids) {
+        if (on) next.add(uuid);
+        else next.delete(uuid);
+      }
+      return next;
+    });
 
   const pointCount =
     backup === null ? 0 : Object.values(backup.model.activities).reduce((n, a) => n + a.dataPoints.length, 0);
@@ -229,22 +248,26 @@ const RestoreBackup = ({ navigation, route }: { navigation: any; route: { params
                 </View>
                 {choosable.length > 0 && (
                   <Fragment>
-                    <Pressable
-                      style={styles.chip}
-                      onPress={() => setSelected(new Set(choosable.map((row) => row.uuid)))}
-                    >
+                    <Pressable style={styles.chip} onPress={() => setAll(shown.rows.map((row) => row.uuid), true)}>
                       <Text style={styles.chipText}>All</Text>
                     </Pressable>
-                    <Pressable style={styles.chip} onPress={() => setSelected(new Set())}>
+                    <Pressable style={styles.chip} onPress={() => setAll(shown.rows.map((row) => row.uuid), false)}>
                       <Text style={styles.chipText}>None</Text>
                     </Pressable>
                   </Fragment>
                 )}
               </View>
-              {groups.map((group) => (
-                <View key={group.tabUuid}>
-                  <Text style={styles.tabName}>{group.tabName}</Text>
-                  {group.rows.map((row) => {
+              {groups.length > 1 && (
+                <TabStrip
+                  tabs={groups.map((g) => ({ uuid: g.tabUuid, name: g.tabName }))}
+                  currentTabUuid={shown.tabUuid}
+                  onSelect={setTabUuid}
+                  badges={tabBadges(groups, selected)}
+                />
+              )}
+              {shown !== undefined && (
+                <View key={shown.tabUuid}>
+                  {shown.rows.map((row) => {
                     const checked = selected.has(row.uuid);
                     const badgeColor = row.kind === "deleted" ? theme.error : theme.primary;
                     return (
@@ -273,7 +296,7 @@ const RestoreBackup = ({ navigation, route }: { navigation: any; route: { params
                     );
                   })}
                 </View>
-              ))}
+              )}
             </View>
 
             <Text style={[styles.description, styles.summary]}>{summary}</Text>
@@ -352,14 +375,6 @@ export const getStyles = (theme: Theme) =>
     description: {
       fontSize: 14,
       color: theme.onSurfaceVariant,
-    },
-    tabName: {
-      paddingHorizontal: 16,
-      paddingTop: 12,
-      paddingBottom: 6,
-      fontSize: 13,
-      fontWeight: "500",
-      color: theme.primary,
     },
     dot: {
       width: 12,

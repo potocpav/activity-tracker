@@ -13,7 +13,8 @@ import { useAppTheme, useThemePalette, withAlpha } from "../Model/Theme";
 import { SystemBars } from "../Components/SystemBars";
 import Inset from "../Components/SafeAreaInset";
 import { authenticate, useAuthenticated } from "../Model/useAuthenticated";
-import { Checkbox, getStyles, plural } from "./RestoreBackup";
+import { Checkbox, getStyles, plural, tabBadges } from "./RestoreBackup";
+import TabStrip from "../Components/TabStrip";
 
 /**
  * Exports chosen activities, for sharing or for an AI chat to read or edit. Nothing is
@@ -49,6 +50,18 @@ const ExportData = ({ navigation }: { navigation: any }) => {
     if (group) group.rows.push(row);
     else groups.push({ tabUuid: row.tabUuid, tabName: row.tabName, rows: [row] });
   }
+  // One tab's activities show at a time, starting with the tab the app is on
+  const [tabUuid, setTabUuid] = useState(state.currentTabUuid);
+  const shown = groups.find((g) => g.tabUuid === tabUuid) ?? groups[0];
+  const setAll = (uuids: string[], on: boolean) =>
+    setSelected((current) => {
+      const next = new Set(current);
+      for (const uuid of uuids) {
+        if (on) next.add(uuid);
+        else next.delete(uuid);
+      }
+      return next;
+    });
 
   const doExport = async () => {
     if (chosen.some((row) => row.locked) && !authenticated && !(await authenticate())) {
@@ -102,19 +115,26 @@ const ExportData = ({ navigation }: { navigation: any }) => {
             </View>
             {rows.length > 0 && (
               <Fragment>
-                <Pressable style={styles.chip} onPress={() => setSelected(new Set(rows.map((row) => row.uuid)))}>
+                <Pressable style={styles.chip} onPress={() => setAll(shown.rows.map((row) => row.uuid), true)}>
                   <Text style={styles.chipText}>All</Text>
                 </Pressable>
-                <Pressable style={styles.chip} onPress={() => setSelected(new Set())}>
+                <Pressable style={styles.chip} onPress={() => setAll(shown.rows.map((row) => row.uuid), false)}>
                   <Text style={styles.chipText}>None</Text>
                 </Pressable>
               </Fragment>
             )}
           </View>
-          {groups.map((group) => (
-            <View key={group.tabUuid}>
-              <Text style={styles.tabName}>{group.tabName}</Text>
-              {group.rows.map((row) => {
+          {groups.length > 1 && (
+            <TabStrip
+              tabs={groups.map((g) => ({ uuid: g.tabUuid, name: g.tabName }))}
+              currentTabUuid={shown.tabUuid}
+              onSelect={setTabUuid}
+              badges={tabBadges(groups, selected)}
+            />
+          )}
+          {shown !== undefined && (
+            <View key={shown.tabUuid}>
+              {shown.rows.map((row) => {
                 const checked = selected.has(row.uuid);
                 return (
                   <Pressable
@@ -137,7 +157,7 @@ const ExportData = ({ navigation }: { navigation: any }) => {
                 );
               })}
             </View>
-          ))}
+          )}
         </View>
 
         <Text style={[styles.description, styles.summary]}>

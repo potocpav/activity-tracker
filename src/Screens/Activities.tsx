@@ -7,8 +7,6 @@ import {
   useWindowDimensions,
   FlatList,
   ToastAndroid,
-  ScrollView,
-  Pressable as RNPressable,
 } from "react-native";
 import useStore from "../Model/Store";
 import { ActivityType, dayToISO, Stat, ActivityTab } from "../Model/StoreTypes";
@@ -20,6 +18,7 @@ import { SystemBars } from "../Components/SystemBars";
 import { SafeAreaView } from "react-native-safe-area-context";
 import EmptyPagePlaceholder from "../Components/EmptyPagePlaceholder";
 import Hint from "../Components/Hint";
+import TabStrip from "../Components/TabStrip";
 import Inset from "../Components/SafeAreaInset";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import {
@@ -537,76 +536,6 @@ const Activities: React.FC<ActivitiesProps> = ({ navigation }) => {
         }}
       />
     </SafeAreaView>
-  );
-};
-
-/** The tabs, side by side and scrolling sideways, then a button that opens "Edit tabs". */
-const TabStrip = ({
-  tabs,
-  currentTabUuid,
-  onSelect,
-  onEdit,
-}: {
-  tabs: ActivityTab[];
-  currentTabUuid: string;
-  onSelect: (tabUuid: string) => void;
-  onEdit: () => void;
-}) => {
-  const theme = useAppTheme();
-  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
-  const tabX = useRef<Record<string, number>>({});
-  // Bring the current tab into view, say after it was switched to from elsewhere
-  useEffect(() => {
-    const x = tabX.current[currentTabUuid];
-    if (x !== undefined) {
-      scrollRef.current?.scrollTo({ x: Math.max(0, x - 48), animated: true });
-    }
-  }, [currentTabUuid]);
-
-  return (
-    <View style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.outlineVariant }}>
-      <ScrollView ref={scrollRef} horizontal showsHorizontalScrollIndicator={false}>
-        {tabs.map((tab) => {
-          const current = tab.uuid === currentTabUuid;
-          return (
-            <RNPressable
-              key={tab.uuid}
-              onPress={() => onSelect(tab.uuid)}
-              onLongPress={onEdit}
-              onLayout={(event) => {
-                tabX.current[tab.uuid] = event.nativeEvent.layout.x;
-              }}
-              android_ripple={{ color: theme.elevation3 }}
-              style={{
-                paddingHorizontal: 16,
-                paddingVertical: 10,
-                borderBottomWidth: 3,
-                borderBottomColor: current ? theme.primary : "transparent",
-              }}
-            >
-              <Text
-                numberOfLines={1}
-                style={{
-                  color: current ? theme.primary : theme.onSurfaceVariant,
-                  fontSize: 15,
-                  fontWeight: current ? "600" : "400",
-                }}
-              >
-                {tab.name}
-              </Text>
-            </RNPressable>
-          );
-        })}
-        <RNPressable
-          onPress={onEdit}
-          android_ripple={{ color: theme.elevation3, borderless: true }}
-          style={{ paddingHorizontal: 14, justifyContent: "center" }}
-          accessibilityLabel="Edit tabs"
-        >
-          <MaterialCommunityIcons name="dots-horizontal" size={20} color={theme.onSurfaceVariant} />
-        </RNPressable>
-      </ScrollView>
-    </View>
   );
 };
 
