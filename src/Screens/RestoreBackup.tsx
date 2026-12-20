@@ -132,6 +132,7 @@ const RestoreBackup = ({ navigation, route }: { navigation: any; route: { params
   // One tab's activities show at a time
   const [tabUuid, setTabUuid] = useState<string | null>(null);
   const shown = groups.find((g) => g.tabUuid === tabUuid) ?? groups[0];
+  const shownUuids = shown?.rows.map((row) => row.uuid) ?? [];
   const setAll = (uuids: string[], on: boolean) =>
     setSelected((current) => {
       const next = new Set(current);
@@ -248,10 +249,10 @@ const RestoreBackup = ({ navigation, route }: { navigation: any; route: { params
                 </View>
                 {choosable.length > 0 && (
                   <Fragment>
-                    <Pressable style={styles.chip} onPress={() => setAll(shown.rows.map((row) => row.uuid), true)}>
+                    <Pressable style={styles.chip} onPress={() => setAll(shownUuids, true)}>
                       <Text style={styles.chipText}>All</Text>
                     </Pressable>
-                    <Pressable style={styles.chip} onPress={() => setAll(shown.rows.map((row) => row.uuid), false)}>
+                    <Pressable style={styles.chip} onPress={() => setAll(shownUuids, false)}>
                       <Text style={styles.chipText}>None</Text>
                     </Pressable>
                   </Fragment>
@@ -298,25 +299,26 @@ const RestoreBackup = ({ navigation, route }: { navigation: any; route: { params
                 </View>
               )}
             </View>
-
-            <Text style={[styles.description, styles.summary]}>{summary}</Text>
           </Fragment>
         )}
       </ScrollView>
       <View style={styles.footer}>
-        <Pressable
-          disabled={!canRestore}
-          onPress={restore}
-          android_ripple={{ foreground: true, color: theme.elevation3 }}
-          style={[
-            styles.restoreButton,
-            { backgroundColor: canRestore ? theme.primary : withAlpha(theme.onSurface, 0.12) },
-          ]}
-        >
-          <Text style={[styles.restoreText, { color: canRestore ? theme.onPrimary : theme.onSurfaceDisabled }]}>
-            Restore
-          </Text>
-        </Pressable>
+        <View style={styles.footerRow}>
+          <Text style={[styles.description, styles.summary]}>{backup === null ? "" : summary}</Text>
+          <Pressable
+            disabled={!canRestore}
+            onPress={restore}
+            android_ripple={{ foreground: true, color: theme.elevation3 }}
+            style={[
+              styles.restoreButton,
+              { backgroundColor: canRestore ? theme.primary : withAlpha(theme.onSurface, 0.12) },
+            ]}
+          >
+            <Text style={[styles.restoreText, { color: canRestore ? theme.onPrimary : theme.onSurfaceDisabled }]}>
+              Restore
+            </Text>
+          </Pressable>
+        </View>
         <Inset type="bottom" />
       </View>
     </SafeAreaView>
@@ -402,7 +404,13 @@ export const getStyles = (theme: Theme) =>
       fontWeight: "500",
     },
     summary: {
-      paddingHorizontal: 4,
+      flex: 1,
+    },
+    footerRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      paddingBottom: 12,
     },
     footer: {
       backgroundColor: theme.elevation2,
@@ -410,13 +418,11 @@ export const getStyles = (theme: Theme) =>
       borderTopColor: theme.outlineVariant,
       paddingHorizontal: 16,
       paddingTop: 12,
-      alignItems: "flex-end",
     },
     restoreButton: {
       borderRadius: 22,
       paddingHorizontal: 28,
       paddingVertical: 12,
-      marginBottom: 12,
       overflow: "hidden",
     },
     restoreText: {

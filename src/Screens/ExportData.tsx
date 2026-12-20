@@ -53,6 +53,7 @@ const ExportData = ({ navigation }: { navigation: any }) => {
   // One tab's activities show at a time, starting with the tab the app is on
   const [tabUuid, setTabUuid] = useState(state.currentTabUuid);
   const shown = groups.find((g) => g.tabUuid === tabUuid) ?? groups[0];
+  const shownUuids = shown?.rows.map((row) => row.uuid) ?? [];
   const setAll = (uuids: string[], on: boolean) =>
     setSelected((current) => {
       const next = new Set(current);
@@ -115,10 +116,10 @@ const ExportData = ({ navigation }: { navigation: any }) => {
             </View>
             {rows.length > 0 && (
               <Fragment>
-                <Pressable style={styles.chip} onPress={() => setAll(shown.rows.map((row) => row.uuid), true)}>
+                <Pressable style={styles.chip} onPress={() => setAll(shownUuids, true)}>
                   <Text style={styles.chipText}>All</Text>
                 </Pressable>
-                <Pressable style={styles.chip} onPress={() => setAll(shown.rows.map((row) => row.uuid), false)}>
+                <Pressable style={styles.chip} onPress={() => setAll(shownUuids, false)}>
                   <Text style={styles.chipText}>None</Text>
                 </Pressable>
               </Fragment>
@@ -159,27 +160,28 @@ const ExportData = ({ navigation }: { navigation: any }) => {
             </View>
           )}
         </View>
-
-        <Text style={[styles.description, styles.summary]}>
-          {chosen.length === 0 && !settings
-            ? "Nothing chosen yet."
-            : `Export ${plural(chosen.length, "activity", "activities")}${settings ? " and settings" : ""}.`}
-        </Text>
       </ScrollView>
       <View style={styles.footer}>
-        <Pressable
-          disabled={!canExport}
-          onPress={() => doExport().catch((error) => Alert.alert("Can't export", (error as Error).message))}
-          android_ripple={{ foreground: true, color: theme.elevation3 }}
-          style={[
-            styles.restoreButton,
-            { backgroundColor: canExport ? theme.primary : withAlpha(theme.onSurface, 0.12) },
-          ]}
-        >
-          <Text style={[styles.restoreText, { color: canExport ? theme.onPrimary : theme.onSurfaceDisabled }]}>
-            Export
+        <View style={styles.footerRow}>
+          <Text style={[styles.description, styles.summary]}>
+            {chosen.length === 0 && !settings
+              ? "Nothing chosen yet."
+              : `Export ${plural(chosen.length, "activity", "activities")}${settings ? " and settings" : ""}.`}
           </Text>
-        </Pressable>
+          <Pressable
+            disabled={!canExport}
+            onPress={() => doExport().catch((error) => Alert.alert("Can't export", (error as Error).message))}
+            android_ripple={{ foreground: true, color: theme.elevation3 }}
+            style={[
+              styles.restoreButton,
+              { backgroundColor: canExport ? theme.primary : withAlpha(theme.onSurface, 0.12) },
+            ]}
+          >
+            <Text style={[styles.restoreText, { color: canExport ? theme.onPrimary : theme.onSurfaceDisabled }]}>
+              Export
+            </Text>
+          </Pressable>
+        </View>
         <Inset type="bottom" />
       </View>
     </SafeAreaView>
