@@ -2,16 +2,16 @@ import React from "react";
 import { Text, View, Alert } from "react-native";
 import Menu from "../Components/Menu";
 import useStore from "../Model/Store";
-import { DataPoint, ActivityType, Tag, State, dayToISO } from "../Model/StoreTypes";
+import { ActivityType, State, dayToISO } from "../Model/StoreTypes";
 import * as D from "../Model/Date";
 import ActivitySummary from "./ActivitySummary";
-import { allTags } from "../Model/Tags";
 import type { Reveal } from "../Components/FilterActions";
 import { File, Paths, EncodingType } from "expo-file-system";
 import * as Sharing from "expo-sharing";
 import { useAppTheme } from "../Model/Theme";
 import { SystemBars } from "../Components/SystemBars";
 import Hint from "../Components/Hint";
+import { activityCsv, csvFileName } from "../Model/Csv";
 import DraftNotes from "../Components/DraftNotes";
 import { BleScaleIcon, ButtonRow, DotsIconButton, EditIconButton, PlusIconButton, Button } from "../Components/Element";
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
@@ -32,28 +32,6 @@ const Activity: React.FC<ActivityProps> = ({ navigation, route }) => {
   ) : (
     <Text></Text>
   );
-};
-
-const renderCsv = (data: (string | number | null)[][]) => {
-  return data
-    .map((row) => {
-      let rowStr = "";
-      row.forEach((cell, ix) => {
-        if (typeof cell === "string") {
-          const escaped = cell.replace(/"/g, '""');
-          rowStr += `"${escaped}"`;
-        } else if (typeof cell === "number") {
-          rowStr += cell.toString(); // no quoting for numbers
-        } else if (cell === null) {
-          // null is empty cell
-        }
-        if (ix < row.length - 1) {
-          rowStr += ",";
-        }
-      });
-      return rowStr;
-    })
-    .join("\r\n");
 };
 
 const ActivityInner: React.FC<{
@@ -94,41 +72,10 @@ const ActivityInner: React.FC<{
   };
 
   const exportActivityCsv = async () => {
-    const valueNames = (() => {
-      switch (activity.unit.type) {
-        case "none":
-          return [];
-        case "single":
-          // TODO: add unit name
-          return ["Value"];
-        case "multiple":
-          return activity.unit.values.map((u) => u.name);
-      }
-    })();
-    const tagNames = allTags(activity.tagGroups).map((t: Tag) => t.name);
-    const headerRow = ["Date", ...valueNames, ...tagNames];
-    const dataRows = activity.dataPoints.map((dp: DataPoint) => {
-      const values = (() => {
-        switch (activity.unit.type) {
-          case "none":
-            return [];
-          case "single":
-            return [typeof dp.value === "number" ? dp.value : null];
-          case "multiple":
-            return activity.unit.values.map((u) =>
-              typeof dp.value === "object" ? ((dp.value as any)[u.name] ?? null) : null,
-            );
-        }
-      })();
-      const tags = (() => {
-        return allTags(activity.tagGroups).map((t: Tag) => ((dp.tags ?? []).includes(t.name) ? 1 : null));
-      })();
-      return [dp.date, ...values, ...tags];
-    });
-    const csv = renderCsv([headerRow, ...dataRows]);
+    const csv = activityCsv(activity);
 
     // save to file and share
-    const file = new File(Paths.cache, `activity-${dayToISO(D.today())}.csv`);
+    const file = new File(Paths.cache, csvFileName(activity.name, dayToISO(D.today())));
 
     try {
       if (file.exists) {
@@ -210,14 +157,6 @@ const ActivityInner: React.FC<{
           <Menu.Item
             onPress={() => {
               setMenuVisible(false);
-              exportActivityCsv();
-            }}
-            leadingIcon="file-export"
-            title="Export"
-          />
-          <Menu.Item
-            onPress={() => {
-              setMenuVisible(false);
               duplicateActivity(activityUuid);
               navigation.reset({ index: 0, routes: [{ name: "Activities" }] });
             }}
@@ -231,6 +170,14 @@ const ActivityInner: React.FC<{
             }}
             leadingIcon="delete"
             title="Delete"
+          />
+          <Menu.Item
+            onPress={() => {
+              setMenuVisible(false);
+              exportActivityCsv();
+            }}
+            leadingIcon="file-export"
+            title="Export CSV"
           />
         </Menu>
       </View>
