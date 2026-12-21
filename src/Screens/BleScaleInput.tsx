@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { StyleSheet, Text, Platform, View, AppState, useWindowDimensions } from "react-native";
 import useStore from "../Model/Store";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
-import { useAppTheme, useThemePalette, Theme } from "../Model/Theme";
+import { useAppTheme, useThemePalette, Theme, withAlpha } from "../Model/Theme";
 import { useToday } from "../Model/useToday";
 import {
   ActivityType,
@@ -14,7 +14,17 @@ import {
   Unit,
   SubUnit,
 } from "../Model/StoreTypes";
-import { matchFont, Points, Text as SkiaText, vec, Canvas, Color, SkFont } from "@shopify/react-native-skia";
+import {
+  matchFont,
+  Text as SkiaText,
+  vec,
+  Canvas,
+  Color,
+  SkFont,
+  Skia,
+  Path,
+  LinearGradient,
+} from "@shopify/react-native-skia";
 import Animated, {
   useSharedValue,
   useFrameCallback,
@@ -27,7 +37,7 @@ import { renderLongFormValue } from "../Model/Unit";
 import TagGroupSelector from "../Components/TagGroupSelector";
 import { allTags, nextTagInGroup } from "../Model/Tags";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
-import SkiaChart, { xToCanvas, yToCanvas, Viewport } from "../Components/Chart/SkiaChart";
+import SkiaChart, { xToCanvas, yToCanvas, Rect, Viewport } from "../Components/Chart/SkiaChart";
 import { SystemBars } from "../Components/SystemBars";
 import SegmentedButtons from "../Components/SegmentedButtons";
 import ActionSheet, { ActionSheetRef, FlatList } from "react-native-actions-sheet";
@@ -81,6 +91,75 @@ type ScaleDataPoint = { w: number; t: number };
 type CurrentPull = { t0: number; wSum: number; wCount: number; wMax: number; wMin: number; active: boolean };
 
 type PastPull = { t0: number; t1: number; wAvg: number };
+
+const labelFont = matchFont({ fontFamily: fontFamily, fontSize: 12, fontWeight: "bold" });
+
+const pullLabelText = (w: number, seconds: number, unit: string) => {
+  "worklet";
+  return `${w.toFixed(1)} ${unit} · ${seconds.toFixed(1)} s`;
+};
+
+type LabelProps = {
+  view: SharedValue<Rect>;
+  viewport: SharedValue<Viewport>;
+  unit: string;
+  color: string;
+};
+
+/** A finished pull's average and length, above its average line */
+const PullLabel = ({
+  pulls,
+  index,
+  view,
+  viewport,
+  unit,
+  color,
+}: LabelProps & { pulls: SharedValue<PastPull[]>; index: number }) => {
+  const text = useDerivedValue(() => {
+    const pull = pulls.value[index];
+    return pull === undefined ? "" : pullLabelText(pull.wAvg, pull.t1 - pull.t0, unit);
+  });
+  const x = useDerivedValue(() => {
+    const pull = pulls.value[index];
+    if (pull === undefined) return NaN;
+    const x0 = xToCanvas(view.value, viewport.value, pull.t0);
+    const x1 = xToCanvas(view.value, viewport.value, pull.t1);
+    return (x0 + x1) / 2 - labelFont.measureText(text.value).width / 2;
+  });
+  const y = useDerivedValue(() => {
+    const pull = pulls.value[index];
+    return pull === undefined ? NaN : yToCanvas(view.value, viewport.value, pull.wAvg) - 6;
+  });
+  return <SkiaText x={x} y={y} text={text} font={labelFont} color={color} />;
+};
+
+/** The active pull's average and length so far, ending at its growing edge */
+const ActivePullLabel = ({
+  pull,
+  tx,
+  view,
+  viewport,
+  unit,
+  color,
+}: LabelProps & {
+  pull: SharedValue<{ pullActive: boolean; pullWeight: number; pullT0: number; pullTime: number }>;
+  tx: SharedValue<number>;
+}) => {
+  const text = useDerivedValue(() =>
+    pull.value.pullActive ? pullLabelText(pull.value.pullWeight, pull.value.pullTime, unit) : "",
+  );
+  const x = useDerivedValue(() => {
+    if (!pull.value.pullActive) return NaN;
+    const x0 = xToCanvas(view.value, viewport.value, pull.value.pullT0);
+    const x1 = xToCanvas(view.value, viewport.value, tx.value);
+    // Right-aligned to the growing edge, but not before the pull's start
+    return Math.max(x0, x1 - labelFont.measureText(text.value).width);
+  });
+  const y = useDerivedValue(() =>
+    pull.value.pullActive ? yToCanvas(view.value, viewport.value, pull.value.pullWeight) - 6 : NaN,
+  );
+  return <SkiaText x={x} y={y} text={text} font={labelFont} color={color} />;
+};
 
 const CenteredAnimatedText = ({
   longestText,
@@ -410,14 +489,36 @@ const BleScaleInputInner: React.FC<BleScaleInputInnerProps> = ({
     };
   });
 
-  const linePoints = useDerivedValue(() =>
-    scaleInput.value.dataPoints.map((dp) =>
-      vec(
-        xToCanvas(view.value, viewport.value, dp.t + (scaleInput.value.t0 ?? 0)),
-        yToCanvas(view.value, viewport.value, dp.w),
-      ),
-    ),
-  );
+  // The weight line, and the same line closed down to zero for the soft fill under it
+  const linePaths = useDerivedValue(() => {
+    const line = Skia.PathBuilder.Make();
+    const area = Skia.PathBuilder.Make();
+    const points = scaleInput.value.dataPoints;
+    const t0 = scaleInput.value.t0 ?? 0;
+    const zero = yToCanvas(view.value, viewport.value, 0);
+    let firstX = 0;
+    let lastX = 0;
+    for (let i = 0; i < points.length; i++) {
+      const x = xToCanvas(view.value, viewport.value, points[i].t + t0);
+      const y = yToCanvas(view.value, viewport.value, points[i].w);
+      if (i === 0) {
+        line.moveTo(x, y);
+        area.moveTo(x, zero);
+        area.lineTo(x, y);
+        firstX = x;
+      } else {
+        line.lineTo(x, y);
+        area.lineTo(x, y);
+      }
+      lastX = x;
+    }
+    if (points.length > 0) area.lineTo(lastX, zero).lineTo(firstX, zero).close();
+    return { line: line.detach(), area: area.detach() };
+  });
+  const linePath = useDerivedValue(() => linePaths.value.line);
+  const areaPath = useDerivedValue(() => linePaths.value.area);
+  const areaTop = useDerivedValue(() => vec(0, viewport.value.top));
+  const areaBottom = useDerivedValue(() => vec(0, viewport.value.bottom));
 
   const currentWeight = useDerivedValue(() => {
     if (scaleInput.value.dataPoints.length > 0 && recordingState === "recording") {
@@ -463,40 +564,55 @@ const BleScaleInputInner: React.FC<BleScaleInputInnerProps> = ({
     }
   });
 
-  const currentPullPoints = useDerivedValue(() => {
-    const ret =
-      pullIndicators.value.pullWeight > 0
-        ? [
-            vec(
-              xToCanvas(view.value, viewport.value, pullIndicators.value.pullT0),
-              yToCanvas(view.value, viewport.value, 0),
-            ),
-            vec(
-              xToCanvas(view.value, viewport.value, pullIndicators.value.pullT0),
-              yToCanvas(view.value, viewport.value, pullIndicators.value.pullWeight),
-            ),
-            vec(
-              xToCanvas(view.value, viewport.value, tx.value),
-              yToCanvas(
-                view.value,
-                viewport.value,
-                scaleInput.value.currentPull.wSum / scaleInput.value.currentPull.wCount,
-              ),
-            ),
-          ]
-        : [];
-    return ret;
+  // Pulls are a faint band over their span, up to their average, with the average as a
+  // line: the active one brighter, as it grows; the finished ones fainter
+  const pullBand = (x0: number, x1: number, w: number) => {
+    "worklet";
+    const b = Skia.PathBuilder.Make();
+    const top = yToCanvas(view.value, viewport.value, w);
+    const zero = yToCanvas(view.value, viewport.value, 0);
+    return b.moveTo(x0, zero).lineTo(x0, top).lineTo(x1, top).lineTo(x1, zero).close().detach();
+  };
+  const pastPullBands = useDerivedValue(() => {
+    const b = Skia.PathBuilder.Make();
+    for (const pull of pastPulls.value) {
+      b.addPath(
+        pullBand(
+          xToCanvas(view.value, viewport.value, pull.t0),
+          xToCanvas(view.value, viewport.value, pull.t1),
+          pull.wAvg,
+        ),
+      );
+    }
+    return b.detach();
   });
-
-  const pastPullsPoints = useDerivedValue(() => {
-    return pastPulls.value
-      .map((pull) => [
-        vec(xToCanvas(view.value, viewport.value, pull.t0), yToCanvas(view.value, viewport.value, 0)),
-        vec(xToCanvas(view.value, viewport.value, pull.t0), yToCanvas(view.value, viewport.value, pull.wAvg)),
-        vec(xToCanvas(view.value, viewport.value, pull.t1), yToCanvas(view.value, viewport.value, pull.wAvg)),
-        vec(xToCanvas(view.value, viewport.value, pull.t1), yToCanvas(view.value, viewport.value, 0)),
-      ])
-      .flat();
+  const pastPullAverages = useDerivedValue(() => {
+    const b = Skia.PathBuilder.Make();
+    for (const pull of pastPulls.value) {
+      const y = yToCanvas(view.value, viewport.value, pull.wAvg);
+      b.moveTo(xToCanvas(view.value, viewport.value, pull.t0), y);
+      b.lineTo(xToCanvas(view.value, viewport.value, pull.t1), y);
+    }
+    return b.detach();
+  });
+  const activePullBand = useDerivedValue(() => {
+    const p = pullIndicators.value;
+    if (!p.pullActive) return Skia.PathBuilder.Make().detach();
+    return pullBand(
+      xToCanvas(view.value, viewport.value, p.pullT0),
+      xToCanvas(view.value, viewport.value, tx.value),
+      p.pullWeight,
+    );
+  });
+  const activePullAverage = useDerivedValue(() => {
+    const p = pullIndicators.value;
+    const b = Skia.PathBuilder.Make();
+    if (p.pullActive) {
+      const y = yToCanvas(view.value, viewport.value, p.pullWeight);
+      b.moveTo(xToCanvas(view.value, viewport.value, p.pullT0), y);
+      b.lineTo(xToCanvas(view.value, viewport.value, tx.value), y);
+    }
+    return b.detach();
   });
 
   React.useEffect(() => {
@@ -561,9 +677,37 @@ const BleScaleInputInner: React.FC<BleScaleInputInnerProps> = ({
       {layout !== "compact" && (
         <View style={{ flex: 1, marginRight: 8 }}>
           <SkiaChart gridLineColor={theme.outline} view={view} viewportShared={viewport}>
-            <Points mode="polygon" points={linePoints} color={theme.primary} strokeWidth={1} />
-            <Points mode="polygon" points={currentPullPoints} color={theme.secondary} strokeWidth={2} />
-            <Points mode="polygon" points={pastPullsPoints} color={theme.secondary} strokeWidth={2} />
+            <Path path={pastPullBands} color={withAlpha(theme.secondary, 0.1)} />
+            <Path path={activePullBand} color={withAlpha(theme.secondary, 0.2)} />
+            <Path path={areaPath}>
+              <LinearGradient
+                start={areaTop}
+                end={areaBottom}
+                colors={[withAlpha(theme.primary, 0.3), withAlpha(theme.primary, 0)]}
+              />
+            </Path>
+            <Path path={linePath} style="stroke" strokeWidth={2} strokeJoin="round" color={theme.primary} />
+            <Path path={pastPullAverages} style="stroke" strokeWidth={2} color={withAlpha(theme.secondary, 0.5)} />
+            <Path path={activePullAverage} style="stroke" strokeWidth={2.5} color={theme.secondary} />
+            {[0, 1, 2].map((index) => (
+              <PullLabel
+                key={index}
+                pulls={pastPulls}
+                index={index}
+                view={view}
+                viewport={viewport}
+                unit={weightUnit.unit}
+                color={withAlpha(theme.secondary, 0.8)}
+              />
+            ))}
+            <ActivePullLabel
+              pull={pullIndicators}
+              tx={tx}
+              view={view}
+              viewport={viewport}
+              unit={weightUnit.unit}
+              color={theme.secondary}
+            />
           </SkiaChart>
         </View>
       )}
