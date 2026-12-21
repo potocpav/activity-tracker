@@ -34,6 +34,7 @@ export const valueLabel = (subUnit: { name: string | null; unit: SubUnit }) =>
 export const DateField = ({
   day,
   onChange,
+  label = "Date",
   placeholder,
   today,
   weekStart,
@@ -44,6 +45,8 @@ export const DateField = ({
 }: {
   day: D.Day | null;
   onChange: (day: D.Day) => void;
+  // null where the label shows elsewhere, as in the multi-point editor
+  label?: string | null;
   placeholder: string;
   today: D.Day;
   weekStart: WeekStart;
@@ -75,28 +78,28 @@ export const DateField = ({
   };
   return (
     <InputWrapper error={error} ref={inputRef as any}>
-      <View style={{ flex: 1, flexDirection: "row", alignItems: "flex-start", gap: 10 }}>
+      <View style={{ flex: 1, flexDirection: "row", alignItems: label ? "flex-start" : "center", gap: 10 }}>
         <Pressable
           onPress={showDatePicker}
           android_ripple={{ foreground: true, color: theme.elevation3 }}
           style={{ flex: 1 }}
         >
           <TextField
-            label="Date"
+            label={label ?? undefined}
             editable={false}
             activityColor={activityColor}
             placeholder={placeholder}
             value={day ? `${D.toDate(day)!.toLocaleDateString(locale)} (${D.relativeDayName(day, today)})` : ""}
           />
         </Pressable>
-        <Button onPress={() => shift(-1)} style={{ marginTop: 15 }}>
+        <Button onPress={() => shift(-1)} style={{ marginTop: label ? 15 : 0 }}>
           <MaterialCommunityIcons
             name="chevron-left"
             size={24}
             color={canShift(-1) ? theme.onSurface : theme.outline}
           />
         </Button>
-        <Button onPress={() => shift(1)} style={{ marginTop: 15 }}>
+        <Button onPress={() => shift(1)} style={{ marginTop: label ? 15 : 0 }}>
           <MaterialCommunityIcons
             name="chevron-right"
             size={24}

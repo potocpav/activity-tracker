@@ -274,25 +274,28 @@ const EditDataPoints = ({ navigation, route }: { navigation: any; route: any }) 
     });
   });
 
-  const Row = ({ field, children }: { field: EditedField; children: React.ReactNode }) => {
+  // The checkbox sits level with the widget, the label above both
+  const Row = ({ field, label, children }: { field: EditedField; label?: string; children: React.ReactNode }) => {
     const checked = isEdited(field);
     return (
-      <View style={styles.row}>
-        <Pressable
-          onPress={() => toggle(field)}
-          accessibilityRole="checkbox"
-          accessibilityState={{ checked }}
-          accessibilityLabel="Change this on all points"
-          hitSlop={8}
-          style={styles.checkbox}
-        >
-          <MaterialCommunityIcons
-            name={checked ? "checkbox-marked" : "checkbox-blank-outline"}
-            size={24}
-            color={checked ? theme.primary : theme.onSurfaceVariant}
-          />
-        </Pressable>
-        <View style={{ flex: 1 }}>{children}</View>
+      <View>
+        {label !== undefined && <Text style={styles.label}>{label}</Text>}
+        <View style={styles.row}>
+          <Pressable
+            onPress={() => toggle(field)}
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked }}
+            accessibilityLabel={`Change ${label ?? "this"} on all points`}
+            hitSlop={8}
+          >
+            <MaterialCommunityIcons
+              name={checked ? "checkbox-marked" : "checkbox-blank-outline"}
+              size={24}
+              color={checked ? theme.primary : theme.onSurfaceVariant}
+            />
+          </Pressable>
+          <View style={{ flex: 1 }}>{children}</View>
+        </View>
       </View>
     );
   };
@@ -306,8 +309,10 @@ const EditDataPoints = ({ navigation, route }: { navigation: any; route: any }) 
 
           {Row({
             field: "date",
+            label: "Date",
             children: (
               <DateField
+                label={null}
                 day={day}
                 onChange={(next) => {
                   setDay(next);
@@ -332,11 +337,11 @@ const EditDataPoints = ({ navigation, route }: { navigation: any; route: any }) 
               <React.Fragment key={field}>
                 {Row({
                   field,
+                  label: valueLabel(sub),
                   children: (
                     <ValueEditor
                       activityColor={activity.color}
                       unit={sub.unit}
-                      label={valueLabel(sub)}
                       error={showErrors ? valueError(sub) : null}
                       inputWrapperRef={valueRefs.current[name] as any}
                       value={values[name]}
@@ -404,11 +409,15 @@ const getStyles = (theme: Theme) =>
   StyleSheet.create({
     row: {
       flexDirection: "row",
-      alignItems: "flex-start",
+      alignItems: "center",
       gap: 8,
     },
-    checkbox: {
-      paddingTop: 22,
+    // As a text field's label, starting where the widget does
+    label: {
+      fontSize: 12,
+      marginBottom: 4,
+      paddingLeft: 32,
+      color: theme.onSurfaceVariant,
     },
     header: {
       color: theme.onSurfaceVariant,

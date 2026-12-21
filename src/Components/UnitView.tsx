@@ -646,7 +646,8 @@ export const ValueEditor = ({
   setSubmitDisabled, // whether to disable submitting the value
 }: {
   unit: SubUnit;
-  label: string;
+  // Left out where the label shows elsewhere, as in the multi-point editor
+  label?: string;
   value: string;
   error: string | null;
   // Both are only wanted where the value is submitted: a screen that just reads a value,
@@ -833,7 +834,9 @@ export const ValueEditor = ({
             case "rating":
               return (
                 <View style={{ flex: 1 }}>
-                  <Text style={{ fontSize: 12, marginBottom: 4, color: theme.onSurfaceVariant }}>{label}</Text>
+                  {label !== undefined && (
+                    <Text style={{ fontSize: 12, marginBottom: 4, color: theme.onSurfaceVariant }}>{label}</Text>
+                  )}
                   <RatingInput
                     ratingUnit={unit}
                     value={stringToNumber(value, unit)}
