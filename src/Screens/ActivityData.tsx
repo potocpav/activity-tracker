@@ -320,7 +320,7 @@ export const DataPointCard = ({
     if (selectModeActive) {
       toggleThisSelection();
     } else {
-      navigation.navigate("EditDataPoint", { activityUuid, inputData: { type: "edit", dataPoints: [dataPoint] } });
+      navigation.navigate("EditDataPoint", { activityUuid, inputData: { type: "edit", uuids: [dataPoint.uuid] } });
     }
   };
 

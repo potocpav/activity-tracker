@@ -19,7 +19,10 @@ export type InputData =
     }
   | {
       type: "edit";
-      dataPoints: DataPoint[];
+      // The points' uuids; the screen reads the points themselves from the store
+      uuids: string[];
+      // Edit them as several points even if only one is left (a reopened multi-point draft)
+      multi?: boolean;
     };
 
 /** The input fields of the screen. Values are keyed by sub-unit name, "" for a single unit. */
@@ -28,6 +31,8 @@ export type DraftInput = {
   note: string;
   tags: TagName[];
   values: Record<string, string>;
+  // Multi-point edits only: the fields chosen for change, see `Model/MultiEdit`
+  edited?: string[];
 };
 
 /** What a draft was being edited on, so the activity screen can open it again */
@@ -53,7 +58,7 @@ export const MAX_DRAFTS_PER_ACTIVITY = 5;
 export const draftTarget = (inputData: InputData): DraftTarget =>
   inputData.type === "new"
     ? { type: "new", date: inputData.dataPoint.date ?? null, tags: inputData.dataPoint.tags ?? [] }
-    : { type: "edit", uuids: inputData.dataPoints.map((dp) => dp.uuid) };
+    : { type: "edit", uuids: inputData.uuids };
 
 /** An activity's drafts, newest first */
 export const activityDrafts = (drafts: Drafts, activityUuid: string): EditDraft[] =>
@@ -90,7 +95,9 @@ export const reopenInputData = (draft: EditDraft, dataPoints: DataPoint[]): Inpu
   if (draft.target.type === "edit") {
     const uuids = new Set(draft.target.uuids);
     const remaining = dataPoints.filter((dp) => uuids.has(dp.uuid));
-    if (remaining.length > 0) return { type: "edit", dataPoints: remaining };
+    if (remaining.length > 0) {
+      return { type: "edit", uuids: remaining.map((dp) => dp.uuid), ...(draft.edited !== undefined ? { multi: true } : {}) };
+    }
     return { type: "new", dataPoint: { date: draft.day ?? undefined, tags: draft.tags } };
   }
   return {
@@ -124,10 +131,7 @@ export const describeDraft = (draft: EditDraft): string => {
 export const draftKey = (activityUuid: string, inputData: InputData): string =>
   inputData.type === "new"
     ? `${activityUuid}:new:${inputData.dataPoint.date ?? ""}:${[...(inputData.dataPoint.tags ?? [])].sort().join(",")}`
-    : `${activityUuid}:edit:${inputData.dataPoints
-        .map((dp) => dp.uuid)
-        .sort()
-        .join(",")}`;
+    : `${activityUuid}:edit:${[...inputData.uuids].sort().join(",")}`;
 
 const sameSet = (a: string[], b: string[]): boolean => {
   const sa = [...a].sort();
@@ -142,6 +146,7 @@ export const sameInput = (a: DraftInput, b: DraftInput): boolean => {
     a.day === b.day &&
     a.note === b.note &&
     sameSet(a.tags, b.tags) &&
-    [...valueKeys].every((k) => (a.values[k] ?? "") === (b.values[k] ?? ""))
+    [...valueKeys].every((k) => (a.values[k] ?? "") === (b.values[k] ?? "")) &&
+    sameSet(a.edited ?? [], b.edited ?? [])
   );
 };

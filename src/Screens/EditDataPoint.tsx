@@ -49,6 +49,12 @@ const singleValueOrNull = (values: any[]): any | null => {
   return (set.size === 1 ? values[0] : null) ?? null;
 };
 
+/** An activity's points with these uuids, in the given order; those gone are left out */
+export const pointsByUuid = (activity: ActivityType, uuids: string[]): DataPoint[] => {
+  const byUuid = new Map(activity.dataPoints.map((dp) => [dp.uuid, dp]));
+  return uuids.flatMap((uuid) => byUuid.get(uuid) ?? []);
+};
+
 const EditDataPoint: FC<EditDataPointProps> = ({ navigation, route }) => {
   const {
     activityUuid,
@@ -71,8 +77,11 @@ const EditDataPoint: FC<EditDataPointProps> = ({ navigation, route }) => {
   const updateActivityDataPoint = useStore((state: any) => state.updateActivityDataPoint);
   const deleteActivityDataPointsByUuid = useStore((state: any) => state.deleteActivityDataPointsByUuid);
 
-  const editingMultiple = inputData.type === "edit" && inputData.dataPoints.length > 1;
-  const dataPoints: DataPoint[] = inputData.type === "new" ? [inputData.dataPoint as DataPoint] : inputData.dataPoints;
+  // The points as they were when the screen opened, read once from the store
+  const [dataPoints] = useState<DataPoint[]>(() =>
+    inputData.type === "new" ? [inputData.dataPoint as DataPoint] : pointsByUuid(activity, inputData.uuids),
+  );
+  const editingMultiple = dataPoints.length > 1;
 
   // Unsaved input left behind on this very screen (the app was killed, or the activity
   // locked up), taken over once, on mount.

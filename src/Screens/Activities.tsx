@@ -168,7 +168,7 @@ const ActivityCard = ({
               if (todayNPoints > 0) {
                 navigation.navigate("EditDataPoint", {
                   activityUuid,
-                  inputData: { type: "edit", dataPoints: [lastTodayPoint] },
+                  inputData: { type: "edit", uuids: [lastTodayPoint.uuid] },
                 });
               } else {
                 navigation.navigate("EditDataPoint", {

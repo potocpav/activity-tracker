@@ -22,8 +22,8 @@ const dp = (uuid: string) => ({ uuid, date: "2026-01-01" });
 describe("draftKey", () => {
   test("does not depend on the order of the edited data points", () => {
     assert.equal(
-      draftKey("a", { type: "edit", dataPoints: [dp("1"), dp("2")] }),
-      draftKey("a", { type: "edit", dataPoints: [dp("2"), dp("1")] }),
+      draftKey("a", { type: "edit", uuids: ["1", "2"] }),
+      draftKey("a", { type: "edit", uuids: ["2", "1"] }),
     );
   });
 
@@ -31,9 +31,9 @@ describe("draftKey", () => {
     const keys = [
       draftKey("a", { type: "new", dataPoint: { date: "2026-01-01" } }),
       draftKey("b", { type: "new", dataPoint: { date: "2026-01-01" } }),
-      draftKey("a", { type: "edit", dataPoints: [dp("1")] }),
-      draftKey("a", { type: "edit", dataPoints: [dp("1"), dp("2")] }),
-      draftKey("b", { type: "edit", dataPoints: [dp("1")] }),
+      draftKey("a", { type: "edit", uuids: ["1"] }),
+      draftKey("a", { type: "edit", uuids: ["1", "2"] }),
+      draftKey("b", { type: "edit", uuids: ["1"] }),
     ];
     assert.equal(new Set(keys).size, keys.length);
   });
@@ -143,15 +143,24 @@ describe("reopening a draft", () => {
   });
 
   test("an edit continues on the points that are left", () => {
-    const target = draftTarget({ type: "edit", dataPoints: [points[0], { uuid: "gone", date: "2026-12-18" }] });
+    const target = draftTarget({ type: "edit", uuids: [points[0].uuid, "gone"] });
     assert.deepEqual(reopenInputData(draft("k", "a", 0, { target }), points), {
       type: "edit",
-      dataPoints: [points[0]],
+      uuids: [points[0].uuid],
+    });
+  });
+
+  test("a multi-point draft reopens as one, even with one point left", () => {
+    const target = draftTarget({ type: "edit", uuids: [points[0].uuid, "gone"] });
+    assert.deepEqual(reopenInputData(draft("k", "a", 0, { target, edited: ["note"] }), points), {
+      type: "edit",
+      uuids: [points[0].uuid],
+      multi: true,
     });
   });
 
   test("an edit of points all gone becomes a new point", () => {
-    const target = draftTarget({ type: "edit", dataPoints: [{ uuid: "gone", date: "2026-12-18" }] });
+    const target = draftTarget({ type: "edit", uuids: ["gone"] });
     assert.deepEqual(reopenInputData(draft("k", "a", 0, { target, day: "2026-12-18", tags: ["y"] }), points), {
       type: "new",
       dataPoint: { date: "2026-12-18", tags: ["y"] },
@@ -160,7 +169,7 @@ describe("reopening a draft", () => {
 
   test("described for the activity screen", () => {
     assert.equal(describeDraft(draft("k", "a", 0, { tags: ["OS", "Flash"] })), "New point · Sun, 20 Dec 2026 · OS, Flash");
-    const target = draftTarget({ type: "edit", dataPoints: points });
+    const target = draftTarget({ type: "edit", uuids: points.map((p) => p.uuid) });
     assert.equal(describeDraft(draft("k", "a", 0, { target, day: null })), "Edit of 2 points");
   });
 });
