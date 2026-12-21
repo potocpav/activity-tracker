@@ -99,6 +99,15 @@ const pullLabelText = (w: number, seconds: number, unit: string) => {
   return `${w.toFixed(1)} ${unit} · ${seconds.toFixed(1)} s`;
 };
 
+// Keeps a label this far from the graph's right edge
+const LABEL_EDGE_MARGIN = 8;
+
+/** A pull label's left edge: centred over the pull, unless that would cross the right edge */
+const labelX = (x0: number, x1: number, width: number, viewport: Viewport) => {
+  "worklet";
+  return Math.min((x0 + x1) / 2 - width / 2, viewport.right - LABEL_EDGE_MARGIN - width);
+};
+
 type LabelProps = {
   view: SharedValue<Rect>;
   viewport: SharedValue<Viewport>;
@@ -124,7 +133,7 @@ const PullLabel = ({
     if (pull === undefined) return NaN;
     const x0 = xToCanvas(view.value, viewport.value, pull.t0);
     const x1 = xToCanvas(view.value, viewport.value, pull.t1);
-    return (x0 + x1) / 2 - labelFont.measureText(text.value).width / 2;
+    return labelX(x0, x1, labelFont.measureText(text.value).width, viewport.value);
   });
   const y = useDerivedValue(() => {
     const pull = pulls.value[index];
@@ -152,8 +161,8 @@ const ActivePullLabel = ({
     if (!pull.value.pullActive) return NaN;
     const x0 = xToCanvas(view.value, viewport.value, pull.value.pullT0);
     const x1 = xToCanvas(view.value, viewport.value, tx.value);
-    // Right-aligned to the growing edge, but not before the pull's start
-    return Math.max(x0, x1 - labelFont.measureText(text.value).width);
+    // Centred like a finished pull's, so it doesn't jump when the pull ends
+    return labelX(x0, x1, labelFont.measureText(text.value).width, viewport.value);
   });
   const y = useDerivedValue(() =>
     pull.value.pullActive ? yToCanvas(view.value, viewport.value, pull.value.pullWeight) - 6 : NaN,
