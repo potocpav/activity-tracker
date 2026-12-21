@@ -42,7 +42,7 @@ import SkiaChart, { xToCanvas, yToCanvas, Rect, Viewport } from "../Components/C
 import { SystemBars } from "../Components/SystemBars";
 import SegmentedButtons from "../Components/SegmentedButtons";
 import ActionSheet, { ActionSheetRef, FlatList } from "react-native-actions-sheet";
-import { DataPointCard } from "./ActivityData";
+import { DataPointCard, DataPointContainer } from "./ActivityData";
 import { dayCmp, findZeroSlice } from "../Model/Activity";
 import { useFocusEffect } from "@react-navigation/native";
 import { RenderTags } from "../Components/Tags";
@@ -773,8 +773,7 @@ const BleScaleInputInner: React.FC<BleScaleInputInnerProps> = ({
             <Animated.View entering={FadeIn}>
               {/* One line: the rep to come and its tags, and during a pull its mean weight (its
                   length shows in the Pull timer above) */}
-              {/* Plain, without a card, but spaced like the cards below */}
-              <View style={{ padding: 6, margin: 4 }}>
+              <DataPointContainer theme={theme} style={{ flex: 1 }} selected={false} enableSwipeToDelete={false}>
                 <View style={styles.nextPull}>
                   <Text style={styles.nextPullText}>
                     {pulling ? "Rep" : "Next: Rep"} {pastDataPoints.length - index}
@@ -790,7 +789,7 @@ const BleScaleInputInner: React.FC<BleScaleInputInnerProps> = ({
                     />
                   )}
                 </View>
-              </View>
+              </DataPointContainer>
             </Animated.View>
           );
         } else {
