@@ -816,7 +816,8 @@ const BleScaleInputInner: React.FC<BleScaleInputInnerProps> = ({
               <DataPointContainer theme={theme} style={{ flex: 1 }} selected={false} enableSwipeToDelete={false}>
                 <View style={styles.nextPull}>
                   <Text style={styles.nextPullText}>
-                    {pulling ? "Rep" : "Next: Rep"} {pastDataPoints.length - index}
+                    {!pulling && <Text style={{ color: theme.onSurfaceVariant }}>Next: </Text>}
+                    Rep {pastDataPoints.length - index}
                   </Text>
                   {tags.length > 0 && <RenderTags tags={tags} theme={theme} palette={palette} />}
                   <View style={{ flex: 1 }} />
