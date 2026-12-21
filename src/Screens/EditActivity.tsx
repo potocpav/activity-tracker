@@ -944,7 +944,7 @@ const EditActivity: FC<EditActivityProps> = ({ navigation, route }) => {
                   // negative margin cancels the form's padding, as for the Locked row
                   <View style={{ marginHorizontal: -10 }}>
                     <ListItem
-                      title="Alternate after each pull"
+                      title="Alternate tags after each pull"
                       description={
                         alternateGroup === null ? "Off" : alternateGroup.tags.map((t: SetTag) => t.name).join(" → ")
                       }
