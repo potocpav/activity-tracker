@@ -46,16 +46,14 @@ const Segments = <K extends string>({
   selected,
   onSelect,
   theme,
-  strong,
 }: {
   options: { key: K; label: string }[];
   selected: K;
   onSelect: (key: K) => void;
   theme: Theme;
   // The mode row stands out; the unit row under it is quieter
-  strong: boolean;
 }) => (
-  <View style={[styles.segments, { borderColor: strong ? theme.outline : theme.outlineVariant }]}>
+  <View style={[styles.segments, { borderColor: theme.outlineVariant }]}>
     {options.map((option, i) => {
       const isSelected = option.key === selected;
       return (
@@ -68,19 +66,19 @@ const Segments = <K extends string>({
           style={[
             styles.segment,
             {
-              height: strong ? 40 : 34,
+              height: 34,
               borderLeftWidth: i === 0 ? 0 : 1,
               borderColor: theme.outlineVariant,
-              backgroundColor: isSelected ? (strong ? theme.primary : theme.elevation3) : theme.surface,
+              backgroundColor: isSelected ? theme.elevation3 : theme.surface,
             },
           ]}
         >
           <Text
             numberOfLines={1}
             style={{
-              fontSize: strong ? 14 : 13,
-              fontWeight: strong ? "500" : "400",
-              color: isSelected ? (strong ? theme.onPrimary : theme.onSurface) : theme.onSurfaceVariant,
+              fontSize: 13,
+              fontWeight: "400",
+              color: isSelected ? theme.onSurface : theme.onSurfaceVariant,
             }}
           >
             {option.label}
@@ -91,13 +89,23 @@ const Segments = <K extends string>({
   </View>
 );
 
-const ArrowButton = ({ icon, label, onPress, theme }: { icon: string; label: string; onPress: () => void; theme: Theme }) => (
+const ArrowButton = ({
+  icon,
+  label,
+  onPress,
+  theme,
+}: {
+  icon: string;
+  label: string;
+  onPress: () => void;
+  theme: Theme;
+}) => (
   <Pressable
     onPress={onPress}
     accessibilityRole="button"
     accessibilityLabel={label}
     android_ripple={{ foreground: true, color: theme.elevation3, borderless: true }}
-    style={[styles.arrow, { backgroundColor: theme.elevation2 }]}
+    style={styles.arrow}
   >
     <MaterialCommunityIcons name={icon as any} size={24} color={theme.primary} />
   </Pressable>
@@ -160,41 +168,43 @@ const Stepper = ({
     </Text>
   );
   return (
-    <GestureDetector gesture={drag}>
-      <View style={styles.stepperRow}>
-        {label !== null && <Text style={{ width: 44, fontSize: 14, color: theme.onSurfaceVariant }}>{label}</Text>}
-        <ArrowButton icon="chevron-left" label="Earlier" onPress={() => onStep(-1)} theme={theme} />
-        {onPressText === null ? (
-          <View style={styles.stepperText}>{textView}</View>
-        ) : (
+    <View>
+      {label !== null && <Text style={{ fontSize: 14, color: theme.onSurfaceVariant, paddingLeft: 4 }}>{label}</Text>}
+      <GestureDetector gesture={drag}>
+        <View style={styles.stepperRow}>
+          <ArrowButton icon="chevron-left" label="Earlier" onPress={() => onStep(-1)} theme={theme} />
+          {onPressText === null ? (
+            <View style={styles.stepperText}>{textView}</View>
+          ) : (
+            <Pressable
+              onPress={onPressText}
+              accessibilityRole="button"
+              android_ripple={{ foreground: true, color: theme.elevation3 }}
+              style={[styles.stepperText, styles.stepperTextButton, { borderColor: theme.outlineVariant }]}
+            >
+              <MaterialCommunityIcons name="calendar-blank-outline" size={16} color={theme.onSurfaceVariant} />
+              {textView}
+            </Pressable>
+          )}
+          <ArrowButton icon="chevron-right" label="Later" onPress={() => onStep(1)} theme={theme} />
           <Pressable
-            onPress={onPressText}
+            onPress={onReset ?? undefined}
+            disabled={onReset === null}
             accessibilityRole="button"
-            android_ripple={{ foreground: true, color: theme.elevation3 }}
-            style={[styles.stepperText, styles.stepperTextButton, { borderColor: theme.outlineVariant }]}
+            accessibilityLabel="Reset to today"
+            accessibilityState={{ disabled: onReset === null }}
+            android_ripple={{ color: theme.elevation3, borderless: true }}
+            style={styles.reset}
           >
-            <MaterialCommunityIcons name="calendar-blank-outline" size={16} color={theme.onSurfaceVariant} />
-            {textView}
+            <MaterialCommunityIcons
+              name="refresh"
+              size={22}
+              color={onReset === null ? theme.onSurfaceDisabled : theme.onSurfaceVariant}
+            />
           </Pressable>
-        )}
-        <ArrowButton icon="chevron-right" label="Later" onPress={() => onStep(1)} theme={theme} />
-        <Pressable
-          onPress={onReset ?? undefined}
-          disabled={onReset === null}
-          accessibilityRole="button"
-          accessibilityLabel="Reset to today"
-          accessibilityState={{ disabled: onReset === null }}
-          android_ripple={{ color: theme.elevation3, borderless: true }}
-          style={styles.reset}
-        >
-          <MaterialCommunityIcons
-            name="refresh"
-            size={22}
-            color={onReset === null ? theme.onSurfaceDisabled : theme.onSurfaceVariant}
-          />
-        </Pressable>
-      </View>
-    </GestureDetector>
+        </View>
+      </GestureDetector>
+    </View>
   );
 };
 
@@ -225,7 +235,9 @@ const UnitGridDialog = ({
       : [1, 2, 3, 4].map((q) => ({ label: `Q${q}`, month: (q - 1) * 3 + 1 }));
   const isInitial = (month: number) =>
     year === initialParts.year &&
-    (unit === "month" ? month === initialParts.month : Math.floor((month - 1) / 3) === Math.floor((initialParts.month - 1) / 3));
+    (unit === "month"
+      ? month === initialParts.month
+      : Math.floor((month - 1) / 3) === Math.floor((initialParts.month - 1) / 3));
   return (
     <SmallDialog visible={visible} onDismiss={onDismiss} theme={theme}>
       <View style={{ gap: 14 }}>
@@ -311,7 +323,6 @@ const PeriodEditor = ({
       selected={mode}
       onSelect={onMode}
       theme={theme}
-      strong
     />
   );
 
@@ -320,11 +331,7 @@ const PeriodEditor = ({
       <View style={{ gap: 6 }}>
         {modeRow}
         <View style={{ marginHorizontal: -16 }}>
-          <RadioButton
-            label="All time"
-            selected={period.type === "all"}
-            onPress={() => onChange({ type: "all" })}
-          />
+          <RadioButton label="All time" selected={period.type === "all"} onPress={() => onChange({ type: "all" })} />
           <RadioButton
             label="Last active day"
             selected={period.type === "last_active_day"}
@@ -337,7 +344,9 @@ const PeriodEditor = ({
 
   const [fromUnit, toUnit] = periodEnds(period, today, weekStart);
   const endText = (end: PeriodEnd): string =>
-    period.type === "relative" ? relativeLabel(period.unit, period[end]) : unitLabel(end === "from" ? fromUnit : toUnit);
+    period.type === "relative"
+      ? relativeLabel(period.unit, period[end])
+      : unitLabel(end === "from" ? fromUnit : toUnit);
 
   const step = (end: PeriodEnd | null, n: number, dragging: boolean) => {
     const current = latest.current;
@@ -393,7 +402,6 @@ const PeriodEditor = ({
           onChange(showUntil ? changed : dropEnd(changed));
         }}
         theme={theme}
-        strong={false}
       />
       <View style={{ gap: 10 }}>
         <Text style={{ color: theme.onSurfaceVariant, fontSize: 12, opacity: 0.8, textAlign: "center" }}>
@@ -416,7 +424,7 @@ const PeriodEditor = ({
           />
         ))}
       </View>
-      <View style={{ alignItems: "center", gap: 4 }}>
+      <View style={{ alignItems: "center", gap: 4, marginTop: -10 }}>
         <Pressable
           onPress={() => {
             if (showUntil) onChange(dropEnd(period));
