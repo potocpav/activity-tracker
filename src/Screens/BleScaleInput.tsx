@@ -754,12 +754,7 @@ const BleScaleInputInner: React.FC<BleScaleInputInnerProps> = ({
       </View>
       <View style={styles.measurementColumn}>
         <Text style={styles.measurementLabel}>{pulling ? "Pull" : "Rest"}</Text>
-        <CenteredAnimatedText
-          longestText="00:00"
-          text={restTime}
-          font={largeFont}
-          color={pulling ? theme.primary : theme.onSurface}
-        />
+        <CenteredAnimatedText longestText="00:00" text={restTime} font={largeFont} color={theme.onSurface} />
       </View>
     </View>
   );
