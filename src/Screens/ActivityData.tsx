@@ -441,6 +441,11 @@ const ActivityData = ({ navigation, route }: ActivityDataProps) => {
   const theme = useAppTheme(activity.color);
   const [selectedPointUuids, setSelectedPointUuids] = useState<string[]>([]);
   const selectModeActive = selectedPointUuids.length > 0;
+  // Saving or deleting the selected points ends the selection
+  const dataPoints = useStore((state: State) => state.activities[activityUuid].dataPoints);
+  React.useEffect(() => {
+    setSelectedPointUuids([]);
+  }, [dataPoints]);
   const today = useToday();
 
   const styles = getStyles(theme);
@@ -580,6 +585,16 @@ const ActivityData = ({ navigation, route }: ActivityDataProps) => {
 
     const selectModeButtons = () => (
       <ButtonRow>
+        <Button
+          onPress={() =>
+            navigation.navigate("EditDataPoint", {
+              activityUuid,
+              inputData: { type: "edit", uuids: selectedPointUuids },
+            })
+          }
+        >
+          <MaterialCommunityIcons name="pencil" size={24} color={theme.onHeader} />
+        </Button>
         {filteredDataPoints.length > selectedPointUuids.length && (
           <Button
             onPress={() => setSelectedPointUuids(filteredDataPoints.map(([_, i]) => activity.dataPoints[i].uuid))}
