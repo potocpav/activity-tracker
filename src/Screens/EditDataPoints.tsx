@@ -329,34 +329,6 @@ const EditDataPoints = ({ navigation, route }: { navigation: any; route: any }) 
             ),
           })}
 
-          {subUnits.map((sub) => {
-            const name = sub.name ?? "";
-            const field = valueField(sub.name);
-            valueRefs.current[name] ??= { current: undefined };
-            return (
-              <React.Fragment key={field}>
-                {Row({
-                  field,
-                  label: valueLabel(sub),
-                  children: (
-                    <ValueEditor
-                      activityColor={activity.color}
-                      unit={sub.unit}
-                      error={showErrors ? valueError(sub) : null}
-                      inputWrapperRef={valueRefs.current[name] as any}
-                      value={values[name]}
-                      onChange={(text) => {
-                        setValues((current) => ({ ...current, [name]: text }));
-                        markEdited(field);
-                      }}
-                      setSubmitDisabled={(reason) => setBlocked((current) => ({ ...current, [name]: reason }))}
-                    />
-                  ),
-                })}
-              </React.Fragment>
-            );
-          })}
-
           {Row({
             field: "note",
             children: (
@@ -394,6 +366,34 @@ const EditDataPoints = ({ navigation, route }: { navigation: any; route: any }) 
                         theme={theme}
                       />
                     </View>
+                  ),
+                })}
+              </React.Fragment>
+            );
+          })}
+
+          {subUnits.map((sub) => {
+            const name = sub.name ?? "";
+            const field = valueField(sub.name);
+            valueRefs.current[name] ??= { current: undefined };
+            return (
+              <React.Fragment key={field}>
+                {Row({
+                  field,
+                  label: valueLabel(sub),
+                  children: (
+                    <ValueEditor
+                      activityColor={activity.color}
+                      unit={sub.unit}
+                      error={showErrors ? valueError(sub) : null}
+                      inputWrapperRef={valueRefs.current[name] as any}
+                      value={values[name]}
+                      onChange={(text) => {
+                        setValues((current) => ({ ...current, [name]: text }));
+                        markEdited(field);
+                      }}
+                      setSubmitDisabled={(reason) => setBlocked((current) => ({ ...current, [name]: reason }))}
+                    />
                   ),
                 })}
               </React.Fragment>
