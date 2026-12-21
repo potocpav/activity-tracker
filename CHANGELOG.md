@@ -1,9 +1,5 @@
 # Planned features
 
-- [ ] Handle large number of data points
-  - [x] Bulk selection
-  - [x] Bulk editing
-  - [x] Bulk deletion
 - [ ] Persistent timers as notifications
   - [ ] Show running timers on activity screen
 - [ ] Performance improvements
@@ -16,9 +12,6 @@
   - [ ] Unit conversions: kg <-> lbs, etc. This could include the ability to input values in different units - useful for climbing grades.
   - [ ] Desktop shortcuts for activities
   - [ ] Show stars in calendar instead of numbers for star ratings
-  - [x] Allow opening data list from graph by a link in the stats overlay
-- [ ] Bugs
-  - [ ] Opening data list from calendar opens an empty data screen
 
 # Changelog
 
@@ -26,7 +19,8 @@
 
 #### Major
 
-- Edit several data points at once: select them in the data list and tap the pencil. Tick the fields to change on all of them; the rest stay as they are
+- **Edit several data points at once**: select them in the data list and tap the pencil. Tick the fields to change on all of them; the rest stay as they are
+- **Progressor connects by itself**: once connected, the Progressor screen reconnects to your device whenever it is nearby, and shows whether it is connected. Recording starts reliably, Tare works while recording, and a workout left for over an hour starts afresh
 
 #### Minor
 
