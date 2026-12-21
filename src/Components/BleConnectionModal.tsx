@@ -153,10 +153,12 @@ const getStyles = (theme: Theme) =>
       flexDirection: "row",
       alignItems: "center",
     },
+    // Disconnect's text starts where the name and status do: the row's padding (14), the
+    // icon (22) and the gap (12), less the button's own padding (12)
     actions: {
       flexDirection: "row",
-      justifyContent: "flex-end",
-      paddingHorizontal: 4,
+      justifyContent: "flex-start",
+      paddingLeft: 14 + 22 + 12 - 12,
       paddingBottom: 4,
     },
     rowMain: {
