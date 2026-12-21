@@ -231,3 +231,23 @@ describe("migrateTagGroups", () => {
     assert.deepEqual(legacy.dataPoints[0].tags, ["OS"]);
   });
 });
+
+describe("nextTagInGroup", () => {
+  const hands: TagGroup = {
+    uuid: "g",
+    tags: [
+      { name: "Left", color: 0 },
+      { name: "Right", color: 1 },
+      { name: "Both", color: 2 },
+    ] as Tag[],
+  };
+  test("moves on to the next tag, and from the last back to the first", () => {
+    assert.deepEqual(T.nextTagInGroup(["Left", "Crimp"], hands), ["Right", "Crimp"]);
+    assert.deepEqual(T.nextTagInGroup(["Right"], hands), ["Both"]);
+    assert.deepEqual(T.nextTagInGroup(["Both"], hands), ["Left"]);
+  });
+  test("leaves the tags alone when none of the group's is selected", () => {
+    assert.deepEqual(T.nextTagInGroup(["Crimp"], hands), ["Crimp"]);
+    assert.deepEqual(T.nextTagInGroup([], hands), []);
+  });
+});

@@ -51,6 +51,18 @@ export const tagInGroup = (tags: TagName[] | undefined, group: TagGroup): TagNam
   group.tags.find((tag) => (tags ?? []).includes(tag.name))?.name ?? null;
 
 /**
+ * Moves the group's selected tag on to the group's next tag, from the last back to the
+ * first. With none of the group's tags selected, the tags stay as they are.
+ */
+export const nextTagInGroup = (tags: TagName[], group: TagGroup): TagName[] => {
+  const current = tagInGroup(tags, group);
+  if (current === null) return tags;
+  const index = group.tags.findIndex((tag) => tag.name === current);
+  const next = group.tags[(index + 1) % group.tags.length].name;
+  return tags.map((tag) => (tag === current ? next : tag));
+};
+
+/**
  * A point's tags made to fit the groups: the leftmost tag of each group, in group order.
  * Names in no group are dropped. This is the one rule that keeps groups exclusive, applied
  * wherever tags are saved.

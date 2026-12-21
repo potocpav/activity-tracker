@@ -28,7 +28,16 @@ import { SystemBars } from "../Components/SystemBars";
 import { UnitEditor } from "../Components/UnitView";
 import InputWrapper, { InputWrapperRef } from "../Components/InputWrapper";
 import { ListItem } from "../Components/List";
-import { CheckButton, DeleteButton, ButtonRow, Button, ColorButton, PlusIcon, Switch } from "../Components/Element";
+import {
+  CheckButton,
+  DeleteButton,
+  ButtonRow,
+  Button,
+  ColorButton,
+  PlusIcon,
+  RadioButton,
+  Switch,
+} from "../Components/Element";
 import * as Crypto from "expo-crypto";
 import { withActivityLock } from "../Components/LockedActivity";
 import Hint from "../Components/Hint";
@@ -349,6 +358,11 @@ const EditActivity: FC<EditActivityProps> = ({ navigation, route }) => {
     bleMinWeightError = "Minimum weight must be at least 2 lb";
   }
   const bleMinWeightInputRef = useRef<InputWrapperRef>(undefined);
+  // The tag group to alternate after each pull, by its key in the edited groups (an
+  // existing group's key is its uuid); a removed group, or one with a single tag, is none
+  const [alternateKey, setAlternateKey] = useState<string | null>(activity?.special?.alternateGroup ?? null);
+  const alternatable = groupState.filter((g) => g.tags.length > 1);
+  const alternateGroup = alternatable.find((g) => g.key === alternateKey) ?? null;
   const [specialMenuVisible, setSpecialMenuVisible] = useState(false);
 
   const specialIcon = (specialType: SpecialType) => {
@@ -426,6 +440,21 @@ const EditActivity: FC<EditActivityProps> = ({ navigation, route }) => {
     }
 
     setTagGroups(savedUuid, groupState);
+    if (specialType === "ble_scale") {
+      // The alternated group by its uuid, which a new group only gets on saving: found by
+      // its first tag, as tag names are unique within an activity
+      const stored: ActivityType = useStore.getState().activities[savedUuid];
+      const firstTag = alternateGroup?.tags[0]?.name;
+      const group = stored.tagGroups.find((g) => g.tags.some((t) => t.name === firstTag));
+      updateActivity(savedUuid, {
+        ...stored,
+        special: {
+          type: "ble_scale",
+          minWeight: bleMinWeightNumber,
+          ...(group !== undefined ? { alternateGroup: group.uuid } : {}),
+        },
+      });
+    }
     let unitMap;
     switch (newUnit.type) {
       case "none":
@@ -579,6 +608,7 @@ const EditActivity: FC<EditActivityProps> = ({ navigation, route }) => {
     unitMode,
     specialType,
     bleMinWeight,
+    alternateKey,
     lockedInput,
   ]);
 
@@ -917,6 +947,30 @@ const EditActivity: FC<EditActivityProps> = ({ navigation, route }) => {
                     activityColor={selectedColor}
                   />
                 </InputWrapper>
+                {alternatable.length > 0 && (
+                  <View>
+                    <Text style={styles.header}>Alternate after each pull:</Text>
+                    <Text style={styles.alternateHint}>
+                      After each pull, the group's selected tag moves on to the next one, from the last back to the
+                      first; for alternating hands or fingers. Nothing changes while none of its tags is selected.
+                    </Text>
+                    <View style={{ marginHorizontal: -16 }}>
+                      <RadioButton
+                        label="Off"
+                        selected={alternateGroup === null}
+                        onPress={() => setAlternateKey(null)}
+                      />
+                      {alternatable.map((group) => (
+                        <RadioButton
+                          key={group.key}
+                          label={group.tags.map((t: SetTag) => t.name).join(" → ")}
+                          selected={alternateGroup?.key === group.key}
+                          onPress={() => setAlternateKey(group.key)}
+                        />
+                      ))}
+                    </View>
+                  </View>
+                )}
               </View>
             )}
 
@@ -1055,6 +1109,11 @@ const getStyles = (theme: Theme) =>
       color: theme.onSurfaceVariant,
       fontSize: 16,
       marginBottom: 5,
+    },
+    alternateHint: {
+      color: theme.onSurfaceVariant,
+      fontSize: 13,
+      marginBottom: 4,
     },
     descriptionInput: {
       color: theme.onSurface,

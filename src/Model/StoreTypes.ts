@@ -298,7 +298,13 @@ export type ActivityType = {
 /** An activity before it is placed in a tab */
 export type NewActivity = Omit<ActivityType, "tabUuid" | "order">;
 
-export type SpecialActivity = { type: "ble_scale"; minWeight: number };
+export type SpecialActivity = {
+  type: "ble_scale";
+  minWeight: number;
+  // A tag group whose selected tag moves on to the next one after each pull, e.g. to
+  // alternate hands. Missing (or naming a deleted group) for none.
+  alternateGroup?: string;
+};
 
 export type WeekStart = "sunday" | "monday";
 

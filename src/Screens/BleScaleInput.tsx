@@ -25,7 +25,8 @@ import Animated, {
 } from "react-native-reanimated";
 import { renderLongFormValue } from "../Model/Unit";
 import TagGroupSelector from "../Components/TagGroupSelector";
-import { allTags } from "../Model/Tags";
+import { allTags, nextTagInGroup } from "../Model/Tags";
+import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import SkiaChart, { xToCanvas, yToCanvas, Viewport } from "../Components/Chart/SkiaChart";
 import { SystemBars } from "../Components/SystemBars";
 import SegmentedButtons from "../Components/SegmentedButtons";
@@ -43,6 +44,7 @@ import ConnectionButton from "../Components/ProgressorConnectionButton";
 const fontFamily = Platform.select({ default: "sans-serif" });
 // Windows smaller than this both ways (in dp) get the compact layout, without the graph
 const COMPACT_BELOW = 600;
+const KEEP_AWAKE_TAG = "progressor-recording";
 // How many seconds of weight the graph shows
 const GRAPH_SECONDS = 10;
 const largeFont = matchFont({ fontFamily: fontFamily, fontSize: 24, fontWeight: "bold" });
@@ -217,6 +219,9 @@ const BleScaleInputInner: React.FC<BleScaleInputInnerProps> = ({
         ...(inputTags.length > 0 ? { tags: inputTags } : {}),
       });
       setNewDataPoint(null);
+      // The next pull with the group's next tag, e.g. the other hand
+      const alternated = activity.tagGroups.find((g) => g.uuid === activity.special?.alternateGroup);
+      if (alternated !== undefined) setInputTags((tags) => nextTagInGroup(tags, alternated));
     }
   }, [newDataPoint]);
 
@@ -360,6 +365,16 @@ const BleScaleInputInner: React.FC<BleScaleInputInnerProps> = ({
     }
     startRecording(onDataUpdate);
   };
+
+  // The screen stays on while recording: sleeping would send the app to the background,
+  // which pauses the recording
+  useEffect(() => {
+    if (!recording) return;
+    activateKeepAwakeAsync(KEEP_AWAKE_TAG);
+    return () => {
+      deactivateKeepAwake(KEEP_AWAKE_TAG);
+    };
+  }, [recording]);
 
   const onPause = () => {
     stopRecording();
