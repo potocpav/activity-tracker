@@ -1,10 +1,17 @@
-import { FC } from "react";
+import { FC, useEffect } from "react";
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { Theme, useAppTheme } from "../Model/Theme";
 import { RememberedDevice } from "../Model/Progressor";
-import { connect, useProgressor, useProgressorDevices, useProgressorScan } from "../Model/ProgressorConnection";
+import {
+  connect,
+  disconnect,
+  requestBattery,
+  useProgressor,
+  useProgressorDevices,
+  useProgressorScan,
+} from "../Model/ProgressorConnection";
 import { SystemBars } from "./SystemBars";
 
 /**
@@ -19,6 +26,11 @@ const BleConnectionModal: FC<{ navigation: any }> = ({ navigation }) => {
   const status = useProgressor((state) => state.status);
   const current = useProgressor((state) => state.device);
   const found = useProgressor((state) => state.found);
+  const battery = useProgressor((state) => state.batteryMillivolts);
+  // A fresh battery reading for the connected device
+  useEffect(() => {
+    if (status === "connected") requestBattery();
+  }, [status]);
   const remembered = useProgressorDevices((state) => state.remembered);
   const forget = useProgressorDevices((state) => state.forget);
   const nearby = found.filter((d) => !remembered.some((r) => r.id === d.id));
@@ -29,7 +41,10 @@ const BleConnectionModal: FC<{ navigation: any }> = ({ navigation }) => {
   };
 
   const stateOf = (device: RememberedDevice): string => {
-    if (current?.id === device.id) return status === "connected" ? "Connected" : "Connecting…";
+    if (current?.id === device.id) {
+      if (status !== "connected") return "Connecting…";
+      return battery === null ? "Connected" : `Connected · battery ${(battery / 1000).toFixed(2)} V`;
+    }
     return found.some((d) => d.id === device.id) ? "Nearby" : "Not in range";
   };
 
@@ -47,6 +62,16 @@ const BleConnectionModal: FC<{ navigation: any }> = ({ navigation }) => {
           {detail !== null && <Text style={styles.detail}>{detail}</Text>}
         </View>
       </Pressable>
+      {current?.id === device.id && (
+        <Pressable
+          onPress={() => disconnect()}
+          accessibilityRole="button"
+          android_ripple={{ color: theme.elevation3 }}
+          style={styles.disconnect}
+        >
+          <Text style={styles.disconnectText}>{status === "connected" ? "Disconnect" : "Cancel"}</Text>
+        </Pressable>
+      )}
       {onForget !== null && (
         <Pressable
           onPress={onForget}
@@ -135,6 +160,17 @@ const getStyles = (theme: Theme) =>
     detail: {
       color: theme.onSurfaceVariant,
       fontSize: 13,
+    },
+    disconnect: {
+      height: 48,
+      paddingHorizontal: 12,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    disconnectText: {
+      color: theme.primary,
+      fontSize: 14,
+      fontWeight: "500",
     },
     forget: {
       width: 48,

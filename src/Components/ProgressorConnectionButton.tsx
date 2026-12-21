@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from "react";
-import { Alert, Animated, Text } from "react-native";
+import { Animated, Text } from "react-native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { Button } from "./Element";
-import { disconnect, requestBattery, useProgressor, useProgressorDevices } from "../Model/ProgressorConnection";
+import { disconnect, useProgressor, useProgressorDevices } from "../Model/ProgressorConnection";
 
 /** A pulsing icon, while searching for a device */
 const Pulsing = ({ children }: { children: React.ReactNode }) => {
@@ -21,15 +21,14 @@ const Pulsing = ({ children }: { children: React.ReactNode }) => {
 };
 
 /**
- * The Progressor screen's header button: what the connection is doing, and what tapping
- * it does. Connected shows the device, with its battery and Disconnect; otherwise it
- * opens Connect Device (or cancels a connection under way).
+ * The Progressor screen's header button: what the connection is doing. Tapping it opens
+ * Connect Device, where the connected device shows its battery and Disconnect; while
+ * connecting, it cancels.
  */
 const ProgressorConnectionButton = ({ color, onOpenDevices }: { color: string; onOpenDevices: () => void }) => {
   const bluetooth = useProgressor((state) => state.bluetooth);
   const status = useProgressor((state) => state.status);
   const device = useProgressor((state) => state.device);
-  const battery = useProgressor((state) => state.batteryMillivolts);
   const paused = useProgressor((state) => state.autoConnectPaused);
   const hasRemembered = useProgressorDevices((state) => state.remembered.length > 0);
 
@@ -41,20 +40,7 @@ const ProgressorConnectionButton = ({ color, onOpenDevices }: { color: string; o
 
   if (status === "connected" && device !== null) {
     return (
-      <Button
-        onPress={() => {
-          requestBattery();
-          Alert.alert(
-            device.name,
-            battery === null ? "Connected" : `Connected · battery ${(battery / 1000).toFixed(2)} V`,
-            [
-              { text: "Disconnect", style: "destructive", onPress: () => disconnect() },
-              { text: "Close", style: "cancel" },
-            ],
-            { cancelable: true },
-          );
-        }}
-      >
+      <Button onPress={onOpenDevices}>
         {label(device.name)}
         <MaterialCommunityIcons name="bluetooth-connect" size={22} color={color} />
       </Button>
