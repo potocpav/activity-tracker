@@ -374,7 +374,7 @@ const EditDataPoint: FC<EditDataPointProps> = ({ navigation, route }) => {
             theme={theme}
           />
 
-          <NoteField value={inputNote} onChange={setInputNote} placeholder="Note (optional)" theme={theme} />
+          <NoteField value={inputNote} onChange={setInputNote} placeholder="Note" theme={theme} />
 
           {activity.tagGroups.length > 0 && (
             <View style={{ gap: 5 }}>
