@@ -148,7 +148,10 @@ const EditDataPoints = ({ navigation, route }: { navigation: any; route: any }) 
   // Errors, on checked rows only
   const dateInputRef = useRef<InputWrapperRef>(undefined);
   const dateError = !isEdited("date") ? null : day === null ? "Choose a date" : dateErrorOf(day, today);
-  const valueRefs = useRef<Record<string, React.RefObject<InputWrapperRef | undefined>>>({});
+  // One ref per value field, made once (not during render, which the React Compiler rejects)
+  const [valueRefs] = useState<Record<string, React.RefObject<InputWrapperRef | undefined>>>(() =>
+    Object.fromEntries(subUnits.map((sub) => [sub.name ?? "", { current: undefined }])),
+  );
   const valueError = (sub: SubUnitRow): string | null => {
     const name = sub.name ?? "";
     if (!isEdited(valueField(sub.name))) return null;
@@ -219,7 +222,7 @@ const EditDataPoints = ({ navigation, route }: { navigation: any; route: any }) 
     const invalidValues = subUnits.filter((sub) => valueError(sub) !== null);
     if (dateError !== null || invalidValues.length > 0) {
       if (dateError !== null) dateInputRef.current?.highlightError();
-      for (const sub of invalidValues) valueRefs.current[sub.name ?? ""]?.current?.highlightError();
+      for (const sub of invalidValues) valueRefs[sub.name ?? ""]?.current?.highlightError();
       setShowErrors(true);
       return;
     }
@@ -229,7 +232,8 @@ const EditDataPoints = ({ navigation, route }: { navigation: any; route: any }) 
     for (const sub of subUnits) {
       if (!isEdited(valueField(sub.name))) continue;
       const text = values[sub.name ?? ""];
-      edits.values = { ...edits.values, [sub.name ?? ""]: text === "" ? null : stringToNumber(text, sub.unit) };
+      const key = sub.name ?? "";
+      edits.values = { ...edits.values, [key]: text === "" ? null : stringToNumber(text, sub.unit) };
     }
     for (const group of activity.tagGroups) {
       if (isEdited(groupField(group.uuid))) edits.tags = { ...edits.tags, [group.uuid]: tags[group.uuid] };
@@ -378,7 +382,6 @@ const EditDataPoints = ({ navigation, route }: { navigation: any; route: any }) 
           {subUnits.map((sub) => {
             const name = sub.name ?? "";
             const field = valueField(sub.name);
-            valueRefs.current[name] ??= { current: undefined };
             return (
               <React.Fragment key={field}>
                 {Row({
@@ -389,7 +392,7 @@ const EditDataPoints = ({ navigation, route }: { navigation: any; route: any }) 
                       activityColor={activity.color}
                       unit={sub.unit}
                       error={showErrors ? valueError(sub) : null}
-                      inputWrapperRef={valueRefs.current[name] as any}
+                      inputWrapperRef={valueRefs[name] as any}
                       value={values[name]}
                       onChange={(text) => {
                         setValues((current) => ({ ...current, [name]: text }));

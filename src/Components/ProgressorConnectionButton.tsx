@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useState } from "react";
 import { Alert, Animated, Text } from "react-native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { Button } from "./Element";
@@ -6,7 +6,7 @@ import { disconnect, requestBattery, useProgressor, useProgressorDevices } from 
 
 /** A pulsing icon, while searching for a device */
 const Pulsing = ({ children }: { children: React.ReactNode }) => {
-  const opacity = useRef(new Animated.Value(1)).current;
+  const [opacity] = useState(() => new Animated.Value(1));
   useEffect(() => {
     const loop = Animated.loop(
       Animated.sequence([

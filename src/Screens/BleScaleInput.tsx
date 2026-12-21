@@ -177,12 +177,10 @@ const BleScaleInputInner: React.FC<BleScaleInputInnerProps> = ({
 
   const openConnectionModal = () => navigation.navigate("BleConnectionModal");
 
-  // Samples go to the latest pushDataPoints, which sees the current render's state
-  const pushRef = useRef<(data: ScaleDataPoint[]) => void>(() => {});
-  useEffect(() => {
-    pushRef.current = pushDataPoints;
-  });
-  const onDataUpdate = (data: ScaleDataPoint[]) => pushRef.current(data);
+  // Not routed through a ref to the latest pushDataPoints: that made the React Compiler
+  // skip this screen, and recording lagged by seconds. pushDataPoints reads no state that
+  // changes during a recording.
+  const onDataUpdate = (data: ScaleDataPoint[]) => pushDataPoints(data);
 
   // While recording, the workout state isn't written: every write saves the whole store.
   // When recording stops (Pause, leaving, the background, a lost device), the rest start
