@@ -27,17 +27,9 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { SystemBars } from "../Components/SystemBars";
 import { UnitEditor } from "../Components/UnitView";
 import InputWrapper, { InputWrapperRef } from "../Components/InputWrapper";
-import { ListItem } from "../Components/List";
-import {
-  CheckButton,
-  DeleteButton,
-  ButtonRow,
-  Button,
-  ColorButton,
-  PlusIcon,
-  RadioButton,
-  Switch,
-} from "../Components/Element";
+import { ListIcon, ListItem } from "../Components/List";
+import SmallDialog from "../Components/SmallDialog";
+import { CheckButton, DeleteButton, ButtonRow, Button, ColorButton, PlusIcon, Switch } from "../Components/Element";
 import * as Crypto from "expo-crypto";
 import { withActivityLock } from "../Components/LockedActivity";
 import Hint from "../Components/Hint";
@@ -363,6 +355,7 @@ const EditActivity: FC<EditActivityProps> = ({ navigation, route }) => {
   const [alternateKey, setAlternateKey] = useState<string | null>(activity?.special?.alternateGroup ?? null);
   const alternatable = groupState.filter((g) => g.tags.length > 1);
   const alternateGroup = alternatable.find((g) => g.key === alternateKey) ?? null;
+  const [alternateDialogVisible, setAlternateDialogVisible] = useState(false);
   const [specialMenuVisible, setSpecialMenuVisible] = useState(false);
 
   const specialIcon = (specialType: SpecialType) => {
@@ -948,27 +941,22 @@ const EditActivity: FC<EditActivityProps> = ({ navigation, route }) => {
                   />
                 </InputWrapper>
                 {alternatable.length > 0 && (
-                  <View>
-                    <Text style={styles.header}>Alternate after each pull:</Text>
-                    <Text style={styles.alternateHint}>
-                      After each pull, the group's selected tag moves on to the next one, from the last back to the
-                      first; for alternating hands or fingers. Nothing changes while none of its tags is selected.
-                    </Text>
-                    <View style={{ marginHorizontal: -16 }}>
-                      <RadioButton
-                        label="Off"
-                        selected={alternateGroup === null}
-                        onPress={() => setAlternateKey(null)}
-                      />
-                      {alternatable.map((group) => (
-                        <RadioButton
-                          key={group.key}
-                          label={group.tags.map((t: SetTag) => t.name).join(" → ")}
-                          selected={alternateGroup?.key === group.key}
-                          onPress={() => setAlternateKey(group.key)}
+                  // negative margin cancels the form's padding, as for the Locked row
+                  <View style={{ marginHorizontal: -10 }}>
+                    <ListItem
+                      title="Alternate after each pull"
+                      description={
+                        alternateGroup === null ? "Off" : alternateGroup.tags.map((t: SetTag) => t.name).join(" → ")
+                      }
+                      icon="swap-horizontal"
+                      onPress={() => setAlternateDialogVisible(true)}
+                      right={
+                        <Switch
+                          value={alternateGroup !== null}
+                          onValueChange={(on) => (on ? setAlternateDialogVisible(true) : setAlternateKey(null))}
                         />
-                      ))}
-                    </View>
+                      }
+                    />
                   </View>
                 )}
               </View>
@@ -1036,6 +1024,27 @@ const EditActivity: FC<EditActivityProps> = ({ navigation, route }) => {
         palette={palette}
         theme={theme}
       />
+      <SmallDialog visible={alternateDialogVisible} onDismiss={() => setAlternateDialogVisible(false)} theme={theme}>
+        <Text style={styles.dialogTitle}>Alternate which tags?</Text>
+        <Text style={styles.alternateHint}>After each pull, the selected tag moves on to the next one.</Text>
+        <ScrollView style={{ marginHorizontal: -24 }}>
+          {alternatable.map((group) => {
+            const selected = alternateGroup?.key === group.key;
+            return (
+              <ListItem
+                key={group.key}
+                title={group.tags.map((t: SetTag) => t.name).join(" → ")}
+                titleColor={selected ? theme.primary : theme.onSurface}
+                right={<ListIcon name={selected ? "radiobox-marked" : "radiobox-blank"} />}
+                onPress={() => {
+                  setAlternateKey(group.key);
+                  setAlternateDialogVisible(false);
+                }}
+              />
+            );
+          })}
+        </ScrollView>
+      </SmallDialog>
       <TagGroupsSaveDialog
         visible={pendingTagChange !== null}
         conflicts={pendingTagChange?.conflicts ?? []}
@@ -1109,6 +1118,11 @@ const getStyles = (theme: Theme) =>
       color: theme.onSurfaceVariant,
       fontSize: 16,
       marginBottom: 5,
+    },
+    dialogTitle: {
+      color: theme.onSurface,
+      fontSize: 22,
+      marginBottom: 8,
     },
     alternateHint: {
       color: theme.onSurfaceVariant,
