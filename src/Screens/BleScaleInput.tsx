@@ -41,6 +41,8 @@ import { isWorkoutStale } from "../Model/Progressor";
 import ConnectionButton from "../Components/ProgressorConnectionButton";
 
 const fontFamily = Platform.select({ default: "sans-serif" });
+// How many seconds of weight the graph shows
+const GRAPH_SECONDS = 10;
 const largeFont = matchFont({ fontFamily: fontFamily, fontSize: 24, fontWeight: "bold" });
 
 type BleScaleInputProps = {
@@ -282,8 +284,12 @@ const BleScaleInputInner: React.FC<BleScaleInputInnerProps> = ({
       pull.wMax = Math.max(pull.wMax, wMax);
       pull.wMin = Math.min(pull.wMin, wMin);
 
-      const newDataPoints = [...state.dataPoints, ...dp].slice(-800);
-      const max = newDataPoints.reduce((max, dp) => Math.max(max, dp.w), 0);
+      // Kept by time, not count: the device sends more than 80 samples a second, so 800
+      // samples fell short of the graph's width and the line's tail showed on screen.
+      // A little extra covers the device's clock running ahead of the phone's.
+      const tNewest = dp[dp.length - 1].t;
+      const newDataPoints = [...state.dataPoints, ...dp].filter((p) => p.t >= tNewest - GRAPH_SECONDS - 5);
+      const max = newDataPoints.reduce((max, p) => (p.t >= tNewest - GRAPH_SECONDS ? Math.max(max, p.w) : max), 0);
 
       // TODO: fix how cutting off data points messes up the current pull
       return {
@@ -375,7 +381,7 @@ const BleScaleInputInner: React.FC<BleScaleInputInnerProps> = ({
 
   const view = useDerivedValue(() => {
     return {
-      x: { min: tx.value - 10, max: tx.value },
+      x: { min: tx.value - GRAPH_SECONDS, max: tx.value },
       y: { min: 0, max: Math.max(minPullWeight, scaleInput.value.max * 1.1) },
     };
   });
