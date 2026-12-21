@@ -2,8 +2,8 @@
 
 - [ ] Handle large number of data points
   - [x] Bulk selection
-  - [ ] Bulk editing
-  - [ ] Bulk deletion
+  - [x] Bulk editing
+  - [x] Bulk deletion
 - [ ] Persistent timers as notifications
   - [ ] Show running timers on activity screen
 - [ ] Performance improvements
@@ -21,6 +21,16 @@
   - [ ] Opening data list from calendar opens an empty data screen
 
 # Changelog
+
+### 4.2.0 (In Progress)
+
+#### Major
+
+- Edit several data points at once: select them in the data list and tap the pencil. Tick the fields to change on all of them; the rest stay as they are
+
+#### Minor
+
+- In the data list, a day's checkbox selects all its points when only some are selected
 
 ### 4.1.0 (2026-12-20)
 
