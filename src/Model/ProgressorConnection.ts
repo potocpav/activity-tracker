@@ -233,6 +233,8 @@ export const connect = async (device: RememberedDevice, manual: boolean) => {
       },
     );
     set({ status: "connected" });
+    // No scanning while connected, unless Connect Device is open
+    updateScan();
     send(COMMAND.battery);
   } catch (e) {
     if (mine !== attempt) return;

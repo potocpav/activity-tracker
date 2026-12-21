@@ -182,17 +182,21 @@ const BleScaleInputInner: React.FC<BleScaleInputInnerProps> = ({
   useEffect(() => {
     pushRef.current = pushDataPoints;
   });
-  const lastActiveWrite = useRef(0);
-  const onDataUpdate = (data: ScaleDataPoint[]) => {
-    pushRef.current(data);
-    // Note that the workout is in use, at most once a minute: the store is saved on every change
-    const now = Date.now();
+  const onDataUpdate = (data: ScaleDataPoint[]) => pushRef.current(data);
+
+  // While recording, the workout state isn't written: every write saves the whole store.
+  // When recording stops (Pause, leaving, the background, a lost device), the rest start
+  // and the time of the last activity are saved at once.
+  const wasRecording = useRef(false);
+  useEffect(() => {
+    const stopped = wasRecording.current && !recording;
+    wasRecording.current = recording;
+    if (!stopped) return;
     const current = useStore.getState().bleScaleWorkoutState;
-    if (current !== null && now - lastActiveWrite.current > 60_000) {
-      lastActiveWrite.current = now;
-      setWorkoutState({ ...current, lastActive: now });
-    }
-  };
+    if (current === null) return;
+    const lastPull = pastPulls.value[pastPulls.value.length - 1];
+    setWorkoutState({ ...current, t0Rest: Math.max(current.t0Rest, lastPull?.t1 ?? 0), lastActive: Date.now() });
+  }, [recording]);
 
   useEffect(() => {
     // indirection is necessary, because we can't set Zustand state in `setScaleInput` directly
@@ -261,11 +265,8 @@ const BleScaleInputInner: React.FC<BleScaleInputInnerProps> = ({
         };
         if (newPull.wAvg > minPullWeight && duration > minPullDuration) {
           // publish the pull
+          // The rest timer runs from this pull's end; the workout state is saved on pausing
           pastPulls.set((pastPulls) => [...pastPulls, newPull].slice(-3));
-          const current = useStore.getState().bleScaleWorkoutState;
-          if (current) {
-            setWorkoutState({ ...current, t0Rest: newPull.t1 });
-          }
           setNewDataPoint({
             uuid: Crypto.randomUUID(),
             date: dayToISO(today),
@@ -344,7 +345,6 @@ const BleScaleInputInner: React.FC<BleScaleInputInnerProps> = ({
     } else {
       setWorkoutState({ ...current, lastActive: Date.now() });
     }
-    lastActiveWrite.current = Date.now();
     startRecording(onDataUpdate);
   };
 
