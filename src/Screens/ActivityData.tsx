@@ -52,7 +52,7 @@ type ActivityDataProps = {
 
 const ITEM_HEIGHT = 60;
 
-export const DataPointContainer = (props: {
+const DataPointContainer = (props: {
   children: React.ReactNode;
   onDelete?: () => void;
   onPress?: () => void;
