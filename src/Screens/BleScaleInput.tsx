@@ -24,6 +24,7 @@ import {
   Skia,
   Path,
   LinearGradient,
+  RoundedRect,
 } from "@shopify/react-native-skia";
 import Animated, {
   useSharedValue,
@@ -116,6 +117,41 @@ type LabelProps = {
   viewport: SharedValue<Viewport>;
   unit: string;
   color: string | SharedValue<string>;
+  // Behind the text, so that it reads over the line
+  background: string;
+};
+
+/** A label's text over a rounded, semi-transparent box */
+const LabelText = ({
+  x,
+  y,
+  text,
+  color,
+  background,
+}: {
+  x: SharedValue<number>;
+  y: SharedValue<number>;
+  text: SharedValue<string>;
+  color: string | SharedValue<string>;
+  background: string;
+}) => {
+  const box = useDerivedValue(() => {
+    if (text.value === "" || isNaN(x.value) || isNaN(y.value)) return Skia.RRectXY(Skia.XYWHRect(0, 0, 0, 0), 0, 0);
+    const bounds = labelFont.measureText(text.value);
+    const padX = 4;
+    const padY = 2;
+    return Skia.RRectXY(
+      Skia.XYWHRect(x.value - padX, y.value + bounds.y - padY, bounds.width + 2 * padX, bounds.height + 2 * padY),
+      4,
+      4,
+    );
+  });
+  return (
+    <>
+      <RoundedRect rect={box} color={background} />
+      <SkiaText x={x} y={y} text={text} font={labelFont} color={color} />
+    </>
+  );
 };
 
 /** A finished pull's average and length, above its average line */
@@ -126,6 +162,7 @@ const PullLabel = ({
   viewport,
   unit,
   color,
+  background,
 }: LabelProps & { pulls: SharedValue<PastPull[]>; index: number }) => {
   const text = useDerivedValue(() => {
     const pull = pulls.value[index];
@@ -142,7 +179,7 @@ const PullLabel = ({
     const pull = pulls.value[index];
     return pull === undefined ? NaN : yToCanvas(view.value, viewport.value, pull.wAvg) - 6;
   });
-  return <SkiaText x={x} y={y} text={text} font={labelFont} color={color} />;
+  return <LabelText x={x} y={y} text={text} color={color} background={background} />;
 };
 
 /** The active pull's average and length so far, ending at its growing edge */
@@ -153,6 +190,7 @@ const ActivePullLabel = ({
   viewport,
   unit,
   color,
+  background,
 }: LabelProps & {
   pull: SharedValue<{ pullActive: boolean; pullWeight: number; pullT0: number; pullTime: number }>;
   tx: SharedValue<number>;
@@ -170,7 +208,7 @@ const ActivePullLabel = ({
   const y = useDerivedValue(() =>
     pull.value.pullActive ? yToCanvas(view.value, viewport.value, pull.value.pullWeight) - 6 : NaN,
   );
-  return <SkiaText x={x} y={y} text={text} font={labelFont} color={color} />;
+  return <LabelText x={x} y={y} text={text} color={color} background={background} />;
 };
 
 const CenteredAnimatedText = ({
@@ -726,6 +764,7 @@ const BleScaleInputInner: React.FC<BleScaleInputInnerProps> = ({
                 viewport={viewport}
                 unit={weightUnit.unit}
                 color={withAlpha(theme.secondary, 0.8)}
+                background={withAlpha(theme.surface, 0.7)}
               />
             ))}
             <ActivePullLabel
@@ -735,6 +774,7 @@ const BleScaleInputInner: React.FC<BleScaleInputInnerProps> = ({
               viewport={viewport}
               unit={weightUnit.unit}
               color={activeLabelColor}
+              background={withAlpha(theme.surface, 0.7)}
             />
           </SkiaChart>
         </View>
