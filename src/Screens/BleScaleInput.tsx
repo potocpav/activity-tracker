@@ -112,7 +112,7 @@ type LabelProps = {
   view: SharedValue<Rect>;
   viewport: SharedValue<Viewport>;
   unit: string;
-  color: string;
+  color: string | SharedValue<string>;
 };
 
 /** A finished pull's average and length, above its average line */
@@ -253,6 +253,11 @@ const BleScaleInputInner: React.FC<BleScaleInputInnerProps> = ({
   const weightInLb = (activity.unit.values[0] as any).unit?.unit === "lb";
   const minPullWeight = activity.special?.minWeight ?? NaN;
   const minPullDuration = 2.5;
+  const solidBandColor = withAlpha(theme.secondary, 0.2);
+  const faintBandColor = withAlpha(theme.secondary, 0.1);
+  const solidLineColor = theme.secondary;
+  const faintLineColor = withAlpha(theme.secondary, 0.5);
+  const faintLabelColor = withAlpha(theme.secondary, 0.8);
   const showAbovePullWeight = minPullWeight;
   const showAfterDuration = 0.1;
   const thresholdWeight = 0.6; // % of peak maximum
@@ -604,6 +609,16 @@ const BleScaleInputInner: React.FC<BleScaleInputInnerProps> = ({
     }
     return b.detach();
   });
+  // The active pull is highlighted once it's long enough to be saved; until then it looks
+  // like a finished one
+  const solid = useDerivedValue(
+    () => pullIndicators.value.pullActive && pullIndicators.value.pullTime > minPullDuration,
+  );
+  const activeBandColor = useDerivedValue(() => (solid.value ? solidBandColor : faintBandColor));
+  const activeLineColor = useDerivedValue(() => (solid.value ? solidLineColor : faintLineColor));
+  const activeLabelColor = useDerivedValue(() => (solid.value ? solidLineColor : faintLabelColor));
+  const activeLineWidth = useDerivedValue(() => (solid.value ? 2.5 : 2));
+
   const activePullBand = useDerivedValue(() => {
     const p = pullIndicators.value;
     if (!p.pullActive) return Skia.PathBuilder.Make().detach();
@@ -687,7 +702,7 @@ const BleScaleInputInner: React.FC<BleScaleInputInnerProps> = ({
         <View style={{ flex: 1, marginRight: 8 }}>
           <SkiaChart gridLineColor={theme.outline} view={view} viewportShared={viewport}>
             <Path path={pastPullBands} color={withAlpha(theme.secondary, 0.1)} />
-            <Path path={activePullBand} color={withAlpha(theme.secondary, 0.2)} />
+            <Path path={activePullBand} color={activeBandColor} />
             <Path path={areaPath}>
               <LinearGradient
                 start={areaTop}
@@ -697,7 +712,7 @@ const BleScaleInputInner: React.FC<BleScaleInputInnerProps> = ({
             </Path>
             <Path path={linePath} style="stroke" strokeWidth={2} strokeJoin="round" color={theme.primary} />
             <Path path={pastPullAverages} style="stroke" strokeWidth={2} color={withAlpha(theme.secondary, 0.5)} />
-            <Path path={activePullAverage} style="stroke" strokeWidth={2.5} color={theme.secondary} />
+            <Path path={activePullAverage} style="stroke" strokeWidth={activeLineWidth} color={activeLineColor} />
             {[0, 1, 2].map((index) => (
               <PullLabel
                 key={index}
@@ -715,7 +730,7 @@ const BleScaleInputInner: React.FC<BleScaleInputInnerProps> = ({
               view={view}
               viewport={viewport}
               unit={weightUnit.unit}
-              color={theme.secondary}
+              color={activeLabelColor}
             />
           </SkiaChart>
         </View>
