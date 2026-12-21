@@ -1,20 +1,6 @@
-import {
-  requestPermissions,
-  connectToDevice,
-  disconnectDevice,
-  scanForPeripherals,
-  extractData,
-  tareScale,
-  shutdown,
-  stopMeasurement as stopMeasurementCommand,
-  sampleBatteryVoltage,
-  startStreamingData,
-  startMeasurement as startMeasurementCommand,
-} from "./Ble";
 
 import { replaceDataPoints } from "./MultiEdit";
 import { setDayEndHour } from "./useToday";
-import { Device } from "react-native-ble-plx";
 import { create } from "zustand";
 import {
   CalendarProps,
@@ -79,10 +65,6 @@ const useStore = create<State>()(
     (set, get) => ({
       // Bluetooth device related state
       experimentalFeatures: false,
-      allDevices: [],
-      connecting: false,
-      connectedDevice: null,
-      subscription: null,
       bleScaleWorkoutState: null,
 
       // Activities related state
@@ -637,112 +619,6 @@ const useStore = create<State>()(
 
       isAnyActivityLocked: () => {
         return Object.values(get().activities).some((activity: ActivityType) => activity.locked);
-      },
-
-      requestPermissions: requestPermissions,
-
-      connectionStatus: (): "connected" | "disconnected" | "connecting" => {
-        if (get().connecting) {
-          return "connecting";
-        } else if (get().connectedDevice !== null) {
-          return "connected";
-        } else {
-          return "disconnected";
-        }
-      },
-
-      connectToDevice: async (device: Device) => {
-        try {
-          set({ connecting: true });
-          const deviceConnection = await connectToDevice(device);
-          set({ connectedDevice: deviceConnection, connecting: false });
-          deviceConnection.onDisconnected(async () => {
-            console.warn("Device is disconnected asynchronously.");
-            set({ connectedDevice: null, connecting: false });
-          });
-        } catch (e) {
-          console.warn("FAILED TO CONNECT", e);
-          set({ connecting: false, connectedDevice: null });
-        }
-      },
-
-      disconnectDevice: async () => {
-        const connectedDevice: any = get().connectedDevice;
-        if (connectedDevice) {
-          await disconnectDevice(connectedDevice);
-        }
-        set({ connectedDevice: null, connecting: false });
-      },
-
-      scanForPeripherals: () => {
-        scanForPeripherals((device) => {
-          const isDuplicteDevice = (devices: Device[], nextDevice: Device) => {
-            return devices.findIndex((device) => nextDevice.id === device.id) > -1;
-          };
-          set((state: any) => {
-            if (!isDuplicteDevice(state.allDevices, device)) {
-              return { allDevices: [...state.allDevices, device] };
-            } else {
-              return {};
-            }
-          });
-        });
-      },
-
-      withDevice: (callback: (device: Device) => void) => {
-        const device = get().connectedDevice;
-        if (device) {
-          callback(device);
-        } else {
-          console.error("No device connected");
-        }
-      },
-
-      tareScale: async () => {
-        get().withDevice(async (device: Device) => {
-          await tareScale(device);
-        });
-      },
-
-      startMeasurement: async (onDataUpdate: (data: { w: number; t: number }[]) => void) => {
-        get().withDevice(async (device: Device) => {
-          await startMeasurementCommand(device);
-          get().startStreamingData(onDataUpdate);
-        });
-      },
-
-      stopMeasurement: async () => {
-        get().withDevice(async (device: Device) => {
-          await stopMeasurementCommand(device);
-          get().subscription?.remove();
-          set({ subscription: null });
-        });
-      },
-
-      shutdown: async () => {
-        get().withDevice(async (device: Device) => {
-          await shutdown(device);
-          await get().disconnectDevice();
-        });
-      },
-
-      sampleBatteryVoltage: async () => {
-        get().withDevice(async (device: Device) => {
-          console.error("Sampling battery voltage");
-          await sampleBatteryVoltage(device);
-        });
-      },
-
-      startStreamingData: (onDataUpdate: (data: { w: number; t: number }[]) => void) => {
-        get().withDevice((device: Device) => {
-          const subscription = startStreamingData(device, (error, characteristic) => {
-            const data = extractData(error, characteristic);
-            if (data) {
-              onDataUpdate(data);
-            }
-          });
-          set({ subscription: subscription });
-        });
       },
 
       setBleScaleWorkoutState: (bleScaleWorkoutState: BleScaleWorkoutState | null) => {

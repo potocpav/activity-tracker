@@ -1,115 +1,147 @@
-import React, { FC, useCallback } from "react";
-import { FlatList, ListRenderItemInfo, Text, StyleSheet, TouchableOpacity } from "react-native";
-import { Device } from "react-native-ble-plx";
-import useStore from "../Model/Store";
-import { useAppTheme } from "../Model/Theme";
+import { FC } from "react";
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { Theme, useAppTheme } from "../Model/Theme";
+import { RememberedDevice } from "../Model/Progressor";
+import { connect, useProgressor, useProgressorDevices, useProgressorScan } from "../Model/ProgressorConnection";
 import { SystemBars } from "./SystemBars";
 
-type BleDeviceModalProps = {
-  navigation: any;
-};
-
-const BleDeviceModal: FC<BleDeviceModalProps> = ({ navigation }) => {
+/**
+ * Connect Device: the devices connected to before, which the app connects to by itself,
+ * and the Progressors nearby, to connect to one for the first time.
+ */
+const BleConnectionModal: FC<{ navigation: any }> = ({ navigation }) => {
   const theme = useAppTheme();
-  const allDevices = useStore((state: any) => state.allDevices);
-  const connectToDevice = useStore((state: any) => state.connectToDevice);
+  const styles = getStyles(theme);
+  useProgressorScan("discover");
+  const bluetooth = useProgressor((state) => state.bluetooth);
+  const status = useProgressor((state) => state.status);
+  const current = useProgressor((state) => state.device);
+  const found = useProgressor((state) => state.found);
+  const remembered = useProgressorDevices((state) => state.remembered);
+  const forget = useProgressorDevices((state) => state.forget);
+  const nearby = found.filter((d) => !remembered.some((r) => r.id === d.id));
 
-  const renderDeviceModalListItem = useCallback(
-    (item: ListRenderItemInfo<Device>) => {
-      return <DeviceModalListItem item={item} connectToDevice={connectToDevice} navigation={navigation} />;
-    },
-    [connectToDevice, navigation],
+  const pick = (device: RememberedDevice) => {
+    if (current?.id !== device.id) connect(device, true);
+    navigation.goBack();
+  };
+
+  const stateOf = (device: RememberedDevice): string => {
+    if (current?.id === device.id) return status === "connected" ? "Connected" : "Connecting…";
+    return found.some((d) => d.id === device.id) ? "Nearby" : "Not in range";
+  };
+
+  const row = (device: RememberedDevice, detail: string | null, onForget: (() => void) | null) => (
+    <View key={device.id} style={styles.row}>
+      <Pressable
+        onPress={() => pick(device)}
+        accessibilityRole="button"
+        android_ripple={{ color: theme.elevation3 }}
+        style={styles.rowMain}
+      >
+        <MaterialCommunityIcons name="bluetooth" size={22} color={theme.primary} />
+        <View style={{ flex: 1 }}>
+          <Text style={styles.name}>{device.name}</Text>
+          {detail !== null && <Text style={styles.detail}>{detail}</Text>}
+        </View>
+      </Pressable>
+      {onForget !== null && (
+        <Pressable
+          onPress={onForget}
+          accessibilityRole="button"
+          accessibilityLabel={`Forget ${device.name}`}
+          android_ripple={{ color: theme.elevation3, borderless: true }}
+          style={styles.forget}
+        >
+          <MaterialCommunityIcons name="close" size={22} color={theme.onSurfaceVariant} />
+        </Pressable>
+      )}
+    </View>
   );
 
   return (
-    <SafeAreaView
-      style={[modalStyle.modalContent, { backgroundColor: theme.surface }]}
-      edges={["left", "right", "bottom"]}
-    >
+    <SafeAreaView style={[styles.container, { backgroundColor: theme.surface }]} edges={["left", "right", "bottom"]}>
       <SystemBars style={theme.variant == "light" ? "dark" : "light"} />
-      <Text style={[modalStyle.modalTitleText, { color: theme.onSurface }]}>Tap on a device to connect</Text>
-      <Text style={[modalStyle.instructionText, { color: theme.onSurfaceVariant }]}>
-        Make sure the green light is blinking on your Tindeq device.
-      </Text>
-      <FlatList
-        contentContainerStyle={modalStyle.modalFlatlistContiner}
-        data={allDevices}
-        renderItem={renderDeviceModalListItem}
-        showsVerticalScrollIndicator={false}
-      />
+      <ScrollView contentContainerStyle={{ gap: 8, padding: 16 }}>
+        {bluetooth === "off" && <Text style={styles.warning}>Bluetooth is off. Turn it on to connect.</Text>}
+
+        {remembered.length > 0 && (
+          <>
+            <Text style={styles.header}>Your devices</Text>
+            <Text style={styles.hint}>The app connects to these by itself when they are nearby.</Text>
+            {remembered.map((device) =>
+              row(device, stateOf(device), () =>
+                Alert.alert(`Forget ${device.name}?`, "The app will no longer connect to it by itself.", [
+                  { text: "Cancel", style: "cancel" },
+                  { text: "Forget", style: "destructive", onPress: () => forget(device.id) },
+                ]),
+              ),
+            )}
+          </>
+        )}
+
+        <Text style={styles.header}>Nearby</Text>
+        <Text style={styles.hint}>Make sure the green light is blinking on your Tindeq Progressor.</Text>
+        {nearby.length === 0 ? (
+          <Text style={styles.detail}>{bluetooth === "on" ? "Searching…" : "—"}</Text>
+        ) : (
+          nearby.map((device) => row(device, null, null))
+        )}
+      </ScrollView>
     </SafeAreaView>
   );
 };
 
-type DeviceModalListItemProps = {
-  item: ListRenderItemInfo<Device>;
-  connectToDevice: (device: Device) => void;
-  navigation: any;
-};
+const getStyles = (theme: Theme) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+    },
+    header: {
+      color: theme.onSurface,
+      fontSize: 16,
+      fontWeight: "500",
+      marginTop: 8,
+    },
+    hint: {
+      color: theme.onSurfaceVariant,
+      fontSize: 13,
+    },
+    warning: {
+      color: theme.error,
+      fontSize: 14,
+    },
+    row: {
+      flexDirection: "row",
+      alignItems: "center",
+      borderRadius: 10,
+      backgroundColor: theme.elevation1,
+      overflow: "hidden",
+    },
+    rowMain: {
+      flex: 1,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      paddingHorizontal: 14,
+      paddingVertical: 12,
+    },
+    name: {
+      color: theme.onSurface,
+      fontSize: 16,
+    },
+    detail: {
+      color: theme.onSurfaceVariant,
+      fontSize: 13,
+    },
+    forget: {
+      width: 48,
+      height: 48,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+  });
 
-const DeviceModalListItem: FC<DeviceModalListItemProps> = (props) => {
-  const theme = useAppTheme();
-  const { item, connectToDevice, navigation } = props;
-
-  const connectAndCloseModal = useCallback(() => {
-    connectToDevice(item.item);
-    navigation.goBack();
-  }, [navigation, connectToDevice, item.item]);
-
-  return (
-    <TouchableOpacity onPress={connectAndCloseModal} style={[modalStyle.ctaButton, { backgroundColor: theme.primary }]}>
-      <Text style={[modalStyle.ctaButtonText, { color: theme.onPrimary }]}>
-        {item.item.localName ?? item.item.name ?? item.item.id}
-      </Text>
-    </TouchableOpacity>
-  );
-};
-
-const modalStyle = StyleSheet.create({
-  modalContent: {
-    padding: 20,
-    // maxHeight: '70%',
-    minHeight: "100%",
-  },
-  modalFlatlistContiner: {
-    flexGrow: 1,
-    paddingVertical: 10,
-  },
-  modalTitleText: {
-    fontSize: 20,
-    fontWeight: "bold",
-    marginBottom: 15,
-    textAlign: "center",
-  },
-  instructionText: {
-    fontSize: 14,
-    marginBottom: 15,
-    textAlign: "center",
-  },
-  ctaButton: {
-    justifyContent: "center",
-    alignItems: "center",
-    height: 50,
-    marginHorizontal: 10,
-    marginBottom: 8,
-    borderRadius: 8,
-  },
-  ctaButtonText: {
-    fontSize: 16,
-    fontWeight: "bold",
-  },
-  closeButton: {
-    justifyContent: "center",
-    alignItems: "center",
-    height: 44,
-    marginTop: 10,
-    borderRadius: 8,
-  },
-  closeButtonText: {
-    fontSize: 16,
-    fontWeight: "600",
-  },
-});
-
-export default BleDeviceModal;
+export default BleConnectionModal;

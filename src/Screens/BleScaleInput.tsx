@@ -28,8 +28,6 @@ import TagGroupSelector from "../Components/TagGroupSelector";
 import { allTags } from "../Model/Tags";
 import SkiaChart, { xToCanvas, yToCanvas, Viewport } from "../Components/Chart/SkiaChart";
 import { SystemBars } from "../Components/SystemBars";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { Button } from "../Components/Element";
 import SegmentedButtons from "../Components/SegmentedButtons";
 import ActionSheet, { ActionSheetRef, FlatList } from "react-native-actions-sheet";
 import { DataPointCard, DataPointCardMultiContainer, LabeledValue, TextValue } from "./ActivityData";
@@ -38,6 +36,9 @@ import { useFocusEffect } from "@react-navigation/native";
 import { RenderTags } from "../Components/Tags";
 import * as Crypto from "expo-crypto";
 import { withActivityLock } from "../Components/LockedActivity";
+import { startRecording, stopRecording, tare, useProgressor, useProgressorScan } from "../Model/ProgressorConnection";
+import { isWorkoutStale } from "../Model/Progressor";
+import ConnectionButton from "../Components/ProgressorConnectionButton";
 
 const fontFamily = Platform.select({ default: "sans-serif" });
 const largeFont = matchFont({ fontFamily: fontFamily, fontSize: 24, fontWeight: "bold" });
@@ -114,24 +115,17 @@ const BleScaleInputInner: React.FC<BleScaleInputInnerProps> = ({
   const today = useToday();
 
   const styles = getStyles(theme);
-  const connectedDevice = useStore((state: any) => state.connectedDevice);
-  const connecting = useStore((state: any) => state.connecting);
-  const connectionStatus = useStore((state: any) => state.connectionStatus);
-  const startMeasurement = useStore((state: any) => state.startMeasurement);
-  const stopMeasurement = useStore((state: any) => state.stopMeasurement);
-  const tareScale = useStore((state: any) => state.tareScale);
+  useProgressorScan("auto");
+  const connected = useProgressor((state) => state.status === "connected");
+  const recording = useProgressor((state) => state.recording);
   const dimensions = useWindowDimensions();
   const isPortrait = dimensions.width < dimensions.height;
-
-  const requestPermissions = useStore((state: any) => state.requestPermissions);
-  const scanForPeripherals = useStore((state: any) => state.scanForPeripherals);
-  const disconnectDevice = useStore((state: any) => state.disconnectDevice);
 
   const workoutState: BleScaleWorkoutState | null = useStore((state: any) => state.bleScaleWorkoutState);
   const setWorkoutState: (workoutState: BleScaleWorkoutState | null) => void = useStore(
     (state: any) => state.setBleScaleWorkoutState,
   );
-  const [recordingState, setRecordingState] = useState<"recording" | "stopped">("stopped");
+  const recordingState = recording ? "recording" : "stopped";
 
   const pastPulls = useSharedValue<PastPull[]>([]);
 
@@ -162,7 +156,6 @@ const BleScaleInputInner: React.FC<BleScaleInputInnerProps> = ({
   const showAfterDuration = 0.1;
   const thresholdWeight = 0.6; // % of peak maximum
 
-  const t = useSharedValue(0);
   const tx = useSharedValue(0);
   const viewport = useSharedValue<Viewport>({ left: 0, right: 0, top: 0, bottom: 0 });
 
@@ -182,20 +175,23 @@ const BleScaleInputInner: React.FC<BleScaleInputInnerProps> = ({
     }
   });
 
-  const openConnectionModal = async () => {
-    scanForDevices();
-    navigation.navigate("BleConnectionModal");
-  };
+  const openConnectionModal = () => navigation.navigate("BleConnectionModal");
 
-  const scanForDevices = async () => {
-    const isPermissionsEnabled = await requestPermissions();
-    if (isPermissionsEnabled) {
-      scanForPeripherals();
+  // Samples go to the latest pushDataPoints, which sees the current render's state
+  const pushRef = useRef<(data: ScaleDataPoint[]) => void>(() => {});
+  useEffect(() => {
+    pushRef.current = pushDataPoints;
+  });
+  const lastActiveWrite = useRef(0);
+  const onDataUpdate = (data: ScaleDataPoint[]) => {
+    pushRef.current(data);
+    // Note that the workout is in use, at most once a minute: the store is saved on every change
+    const now = Date.now();
+    const current = useStore.getState().bleScaleWorkoutState;
+    if (current !== null && now - lastActiveWrite.current > 60_000) {
+      lastActiveWrite.current = now;
+      setWorkoutState({ ...current, lastActive: now });
     }
-  };
-
-  const onDataUpdate: (data: ScaleDataPoint[]) => void = (data: ScaleDataPoint[]) => {
-    pushDataPoints(data);
   };
 
   useEffect(() => {
@@ -266,8 +262,9 @@ const BleScaleInputInner: React.FC<BleScaleInputInnerProps> = ({
         if (newPull.wAvg > minPullWeight && duration > minPullDuration) {
           // publish the pull
           pastPulls.set((pastPulls) => [...pastPulls, newPull].slice(-3));
-          if (workoutState) {
-            setWorkoutState({ ...workoutState, t0Rest: newPull.t1 });
+          const current = useStore.getState().bleScaleWorkoutState;
+          if (current) {
+            setWorkoutState({ ...current, t0Rest: newPull.t1 });
           }
           setNewDataPoint({
             uuid: Crypto.randomUUID(),
@@ -300,15 +297,23 @@ const BleScaleInputInner: React.FC<BleScaleInputInnerProps> = ({
     });
   };
 
-  useFrameCallback((frameInfo) => {
-    t.set(frameInfo.timestamp / 1000);
+  // Workout times are wall-clock times, which stay right across app restarts
+  useFrameCallback(() => {
     if (workoutState?.state === "playing") {
-      tx.set((t) => frameInfo.timestamp / 1000 - workoutState.t0);
+      tx.set(Date.now() / 1000 - workoutState.t0);
     }
   });
 
+  const newWorkout = (): BleScaleWorkoutState => ({
+    state: "playing",
+    t0: Date.now() / 1000,
+    t0Rest: 0,
+    date: dayToISO(today),
+    lastActive: Date.now(),
+  });
+
   const onPlay = () => {
-    setWorkoutState({ state: "playing", t0: t.value, t0Rest: 0, date: dayToISO(today) });
+    setWorkoutState(newWorkout());
   };
 
   const onReset = () => {
@@ -322,10 +327,7 @@ const BleScaleInputInner: React.FC<BleScaleInputInnerProps> = ({
       dataPoints: [],
       currentPull: { t0: 0, wSum: 0, wCount: 0, wMin: 0, wMax: 0, active: false },
     });
-    if (recordingState === "recording") {
-      stopMeasurement();
-      setRecordingState("stopped");
-    }
+    stopRecording();
   };
 
   const onRecord = () => {
@@ -336,42 +338,41 @@ const BleScaleInputInner: React.FC<BleScaleInputInnerProps> = ({
       dataPoints: [],
       currentPull: { t0: 0, wSum: 0, wCount: 0, wMin: 0, wMax: 0, active: false },
     });
-    if (workoutState?.state !== "playing") {
-      setWorkoutState({ state: "playing", t0: t.value, t0Rest: 0, date: dayToISO(today) });
+    const current = useStore.getState().bleScaleWorkoutState;
+    if (current?.state !== "playing") {
+      setWorkoutState(newWorkout());
+    } else {
+      setWorkoutState({ ...current, lastActive: Date.now() });
     }
-    setRecordingState("recording");
-    startMeasurement(onDataUpdate);
+    lastActiveWrite.current = Date.now();
+    startRecording(onDataUpdate);
   };
 
   const onPause = () => {
-    stopMeasurement();
-    setRecordingState("stopped");
+    stopRecording();
   };
 
-  // when the screen is blurred, pause the recording
+  // Leaving the screen pauses the recording (going to the background does so too, in
+  // the connection itself)
   useFocusEffect(
     React.useCallback(() => {
-      return () => {
-        if (recordingState === "recording") {
-          onPause();
-        }
-      };
-    }, [recordingState, onPause]),
+      return () => stopRecording();
+    }, []),
   );
 
-  // when the app is sent to the background, pause the recording
+  // A workout left for an hour is over: coming back starts afresh, not at 23498 hours
+  const resetIfStale = () => {
+    const current = useStore.getState().bleScaleWorkoutState;
+    if (current !== null && !useProgressor.getState().recording && isWorkoutStale(current.lastActive, Date.now())) {
+      onReset();
+    }
+  };
   useEffect(() => {
-    const subscription = AppState.addEventListener("change", (nextAppState) => {
-      if (nextAppState == "background" || nextAppState == "inactive") {
-        if (recordingState === "recording") {
-          onPause();
-        }
-      }
+    resetIfStale();
+    const subscription = AppState.addEventListener("change", (next) => {
+      if (next === "active") resetIfStale();
     });
-
-    return () => {
-      subscription.remove();
-    };
+    return () => subscription.remove();
   }, []);
 
   const view = useDerivedValue(() => {
@@ -478,37 +479,9 @@ const BleScaleInputInner: React.FC<BleScaleInputInnerProps> = ({
     navigation.setOptions({
       headerStyle: { backgroundColor: theme.header },
       headerTintColor: theme.onHeader,
-      headerRight: () => {
-        switch (connectionStatus()) {
-          case "connected":
-            return (
-              <Button onPress={disconnectDevice}>
-                <Text style={{ color: theme.onHeader, fontSize: 16, fontWeight: "semibold" }}>Disconnect</Text>
-                <MaterialCommunityIcons name="bluetooth-off" size={22} color={theme.onHeader} />
-              </Button>
-            );
-          case "disconnected":
-            return (
-              <Button onPress={openConnectionModal}>
-                <Text style={{ color: theme.onHeader, fontSize: 16, fontWeight: "semibold" }}>Connect</Text>
-                <MaterialCommunityIcons name="bluetooth" size={22} color={theme.onHeader} />
-              </Button>
-            );
-          case "connecting":
-            return (
-              <Button
-                onPress={() => {
-                  disconnectDevice();
-                }}
-              >
-                <Text style={{ color: theme.onHeader, fontSize: 16, fontWeight: "semibold" }}>Connecting...</Text>
-                <MaterialCommunityIcons name="bluetooth" size={22} color={theme.onHeader} />
-              </Button>
-            );
-        }
-      },
+      headerRight: () => <ConnectionButton color={theme.onHeader} onOpenDevices={openConnectionModal} />,
     });
-  }, [theme, activityUuid, navigation, connecting, connectedDevice]);
+  }, [theme, navigation]);
 
   const buttonsAndChart = (
     <>
@@ -525,21 +498,21 @@ const BleScaleInputInner: React.FC<BleScaleInputInnerProps> = ({
                   label: "Record",
                   icon: "record",
                   onPress: onRecord,
-                  disabled: connectionStatus() !== "connected",
+                  disabled: !connected,
                 }
               : {
                   value: "pause",
                   label: "Pause",
                   icon: "pause",
                   onPress: onPause,
-                  disabled: connectionStatus() !== "connected",
+                  disabled: !connected,
                 },
             {
               value: "tare",
               label: "Tare",
               icon: "scale-balance",
-              onPress: () => tareScale(),
-              disabled: connectionStatus() !== "connected" || recordingState === "recording",
+              onPress: tare,
+              disabled: !connected,
             },
           ]}
         />

@@ -1,4 +1,3 @@
-import { Device, Subscription } from "react-native-ble-plx";
 import * as D from "./Date";
 
 /**
@@ -353,14 +352,20 @@ export type Tombstone = {
   deletedAt: string;
 };
 
-export type BleScaleWorkoutState = { state: "playing"; t0: number; t0Rest: number; date: ISODate };
+export type BleScaleWorkoutState = {
+  state: "playing";
+  // When the workout started, in seconds since the epoch
+  t0: number;
+  // When the last rest started, in seconds since t0
+  t0Rest: number;
+  date: ISODate;
+  // When something was last recorded, in milliseconds since the epoch; a workout left
+  // for an hour is reset. Missing in workouts from before, which are reset too.
+  lastActive?: number;
+};
 
 export type State = {
-  // Device related state
-  allDevices: Device[];
-  connecting: boolean;
-  connectedDevice: Device | null;
-  subscription: Subscription | null;
+  // The Progressor workout in progress
   bleScaleWorkoutState: BleScaleWorkoutState | null;
 
   // Sorted by `order`
@@ -394,18 +399,6 @@ export type State = {
   // It used to be needed for BLE scales
   experimentalFeatures: boolean;
 
-  // Bluetooth device related state
-  requestPermissions: any;
-  connectToDevice: any;
-  disconnectDevice: any;
-  scanForPeripherals: any;
-  withDevice: any;
-  tareScale: any;
-  startMeasurement: any;
-  stopMeasurement: any;
-  shutdown: any;
-  sampleBatteryVoltage: any;
-  startStreamingData: any;
   updateActivityDataPoint: any;
   replaceActivityDataPoints: (activityUuid: string, updated: DataPoint[]) => void;
 };
