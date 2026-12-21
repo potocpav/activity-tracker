@@ -41,6 +41,8 @@ import { isWorkoutStale } from "../Model/Progressor";
 import ConnectionButton from "../Components/ProgressorConnectionButton";
 
 const fontFamily = Platform.select({ default: "sans-serif" });
+// Windows smaller than this both ways (in dp) get the compact layout, without the graph
+const COMPACT_BELOW = 600;
 // How many seconds of weight the graph shows
 const GRAPH_SECONDS = 10;
 const largeFont = matchFont({ fontFamily: fontFamily, fontSize: 24, fontWeight: "bold" });
@@ -121,7 +123,14 @@ const BleScaleInputInner: React.FC<BleScaleInputInnerProps> = ({
   const connected = useProgressor((state) => state.status === "connected");
   const recording = useProgressor((state) => state.recording);
   const dimensions = useWindowDimensions();
-  const isPortrait = dimensions.width < dimensions.height;
+  // Compact, for split screen: too small both ways for the graph, so it is left out
+  const layout: "portrait" | "landscape" | "compact" =
+    dimensions.width < COMPACT_BELOW && dimensions.height < COMPACT_BELOW
+      ? "compact"
+      : dimensions.width < dimensions.height
+        ? "portrait"
+        : "landscape";
+  const isPortrait = layout === "portrait";
 
   const workoutState: BleScaleWorkoutState | null = useStore((state: any) => state.bleScaleWorkoutState);
   const setWorkoutState: (workoutState: BleScaleWorkoutState | null) => void = useStore(
@@ -534,13 +543,15 @@ const BleScaleInputInner: React.FC<BleScaleInputInnerProps> = ({
         />
       </View>
 
-      <View style={{ flex: 1, marginRight: 8 }}>
-        <SkiaChart gridLineColor={theme.outline} view={view} viewportShared={viewport}>
-          <Points mode="polygon" points={linePoints} color={theme.primary} strokeWidth={1} />
-          <Points mode="polygon" points={currentPullPoints} color={theme.secondary} strokeWidth={2} />
-          <Points mode="polygon" points={pastPullsPoints} color={theme.secondary} strokeWidth={2} />
-        </SkiaChart>
-      </View>
+      {layout !== "compact" && (
+        <View style={{ flex: 1, marginRight: 8 }}>
+          <SkiaChart gridLineColor={theme.outline} view={view} viewportShared={viewport}>
+            <Points mode="polygon" points={linePoints} color={theme.primary} strokeWidth={1} />
+            <Points mode="polygon" points={currentPullPoints} color={theme.secondary} strokeWidth={2} />
+            <Points mode="polygon" points={pastPullsPoints} color={theme.secondary} strokeWidth={2} />
+          </SkiaChart>
+        </View>
+      )}
     </>
   );
 
@@ -626,7 +637,16 @@ const BleScaleInputInner: React.FC<BleScaleInputInnerProps> = ({
     />
   );
 
-  if (isPortrait) {
+  if (layout === "compact") {
+    return (
+      <SafeAreaView key="compact" style={{ paddingTop: 8, flex: 1 }} edges={["left", "right", "bottom"]}>
+        <SystemBars style={{ statusBar: "light", navigationBar: theme.variant == "light" ? "dark" : "light" }} />
+        {buttonsAndChart}
+        {statusDisplay}
+        <View style={{ flex: 1 }}>{dataPointList}</View>
+      </SafeAreaView>
+    );
+  } else if (isPortrait) {
     return (
       <>
         <SafeAreaView key="portrait" style={{ marginTop: 8, height: "70%" }} edges={["left", "right", "bottom"]}>
