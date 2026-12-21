@@ -42,7 +42,7 @@ import SkiaChart, { xToCanvas, yToCanvas, Rect, Viewport } from "../Components/C
 import { SystemBars } from "../Components/SystemBars";
 import SegmentedButtons from "../Components/SegmentedButtons";
 import ActionSheet, { ActionSheetRef, FlatList } from "react-native-actions-sheet";
-import { DataPointCard, DataPointCardMultiContainer, LabeledValue, TextValue } from "./ActivityData";
+import { DataPointCard, DataPointContainer } from "./ActivityData";
 import { dayCmp, findZeroSlice } from "../Model/Activity";
 import { useFocusEffect } from "@react-navigation/native";
 import { RenderTags } from "../Components/Tags";
@@ -60,6 +60,7 @@ const KEEP_AWAKE_TAG = "progressor-recording";
 // How many seconds of weight the graph shows
 const GRAPH_SECONDS = 10;
 const largeFont = matchFont({ fontFamily: fontFamily, fontSize: 24, fontWeight: "bold" });
+const mediumFont = matchFont({ fontFamily: fontFamily, fontSize: 18, fontWeight: "bold" });
 
 type BleScaleInputProps = {
   navigation: any;
@@ -554,14 +555,6 @@ const BleScaleInputInner: React.FC<BleScaleInputInnerProps> = ({
     }
   });
 
-  const pullTime = useDerivedValue(() => {
-    if (pullIndicators.value.pullActive) {
-      return pullIndicators.value.pullTime.toFixed(1) + " s";
-    } else {
-      return "-";
-    }
-  });
-
   const totalTime = useDerivedValue(() => renderLongFormValue(Math.floor(tx.value), timeUnit));
 
   // During a pull, the Rest timer becomes the Pull timer
@@ -778,37 +771,30 @@ const BleScaleInputInner: React.FC<BleScaleInputInnerProps> = ({
           const tags = allTags(activity.tagGroups).filter((t: Tag) => inputTags.includes(t.name));
           return (
             <Animated.View entering={FadeIn}>
-              <DataPointCardMultiContainer
-                tags={
-                  tags.length == 0 ? undefined : <RenderTags key="tags" tags={tags} theme={theme} palette={palette} />
-                }
-                // tags={undefined}
-                note={undefined}
+              {/* One line: the rep to come and its tags, and during a pull its mean weight (its
+                  length shows in the Pull timer above) */}
+              <DataPointContainer
                 theme={theme}
                 style={{ flex: 1, borderWidth: 1, borderColor: theme.primary }}
                 selected={false}
                 enableSwipeToDelete={false}
               >
-                <LabeledValue label="Rep" theme={theme}>
-                  <CenteredAnimatedText
-                    longestText="000"
-                    text={`${pastDataPoints.length - index}`}
-                    font={largeFont}
-                    color={theme.primary}
-                  />
-                </LabeledValue>
-                <LabeledValue label="Weight" theme={theme}>
-                  <CenteredAnimatedText
-                    longestText="000.00 kg"
-                    text={pullWeight}
-                    font={largeFont}
-                    color={theme.primary}
-                  />
-                </LabeledValue>
-                <LabeledValue label="Time" theme={theme}>
-                  <CenteredAnimatedText longestText="00:00" text={pullTime} font={largeFont} color={theme.primary} />
-                </LabeledValue>
-              </DataPointCardMultiContainer>
+                <View style={styles.nextPull}>
+                  <Text style={styles.nextPullText}>
+                    {pulling ? "Rep" : "Next: Rep"} {pastDataPoints.length - index}
+                  </Text>
+                  {tags.length > 0 && <RenderTags tags={tags} theme={theme} palette={palette} />}
+                  <View style={{ flex: 1 }} />
+                  {pulling && (
+                    <CenteredAnimatedText
+                      longestText="000.00 kg"
+                      text={pullWeight}
+                      font={mediumFont}
+                      color={theme.primary}
+                    />
+                  )}
+                </View>
+              </DataPointContainer>
             </Animated.View>
           );
         } else {
@@ -919,6 +905,16 @@ const getStyles = (theme: Theme) =>
       flex: 1,
       padding: 5,
       gap: 10,
+    },
+    nextPull: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      minHeight: 28,
+    },
+    nextPullText: {
+      fontSize: 16,
+      color: theme.onSurface,
     },
     measurementLabel: {
       textAlign: "center",
