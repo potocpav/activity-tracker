@@ -1,4 +1,4 @@
-import React, { ComponentRef, Fragment, useRef, useState, useMemo, useCallback } from "react";
+import React, { ComponentRef, Fragment, useRef, useState } from "react";
 import { View, Text, Platform, useWindowDimensions, FlatList, LayoutChangeEvent, LayoutRectangle } from "react-native";
 import { Canvas, matchFont, RoundedRect, Text as SkiaText, vec, Line } from "@shopify/react-native-skia";
 import { SubUnit } from "../../Model/StoreTypes";
@@ -136,20 +136,12 @@ const FlatListChart = ({
   // make viewportWidth a multiple of binWidth
   const binWidth = viewportWidth / Math.round(viewportWidth / targetBinWidth);
 
-  const yToPx = useCallback(
-    (y: number) => {
-      return viewportHeight - ((y - yRange.min) * viewportHeight) / (yRange.max - yRange.min);
-    },
-    [viewportHeight, yRange.min, yRange.max],
-  );
-  const itemViewDimensions = useMemo(
-    () => ({ width: binWidth, height: viewportHeight, yToPx }),
-    [binWidth, viewportHeight, yToPx],
-  );
-  const cellStyle = useMemo(
-    () => ({ top: topViewportPadding, width: binWidth, height: viewportHeight }),
-    [topViewportPadding, binWidth, viewportHeight],
-  );
+  // Memoized by the React Compiler (manual memoization here kept it from this component)
+  const yMin = yRange.min;
+  const yMax = yRange.max;
+  const yToPx = (y: number) => viewportHeight - ((y - yMin) * viewportHeight) / (yMax - yMin);
+  const itemViewDimensions = { width: binWidth, height: viewportHeight, yToPx };
+  const cellStyle = { top: topViewportPadding, width: binWidth, height: viewportHeight };
 
   const onLayout = React.useCallback(({ nativeEvent: { layout } }: LayoutChangeEvent) => {
     setHasMeasuredLayoutSize(true);
@@ -172,7 +164,8 @@ const FlatListChart = ({
     });
   const tapGesture = Gesture.Tap().onEnd((event) => {
     const tapIndex = getIndex(event.x);
-    if (selectedRangeShared.value?.p0 !== selectedRangeShared.value?.p1 || selectedRangeShared.value?.p1 === tapIndex) {
+    const range = selectedRangeShared.value;
+    if (range !== null && (range.p0 !== range.p1 || range.p1 === tapIndex)) {
       selectedRangeShared.set(null);
     } else {
       selectedRangeShared.set({ p0: tapIndex, p1: tapIndex });
@@ -186,7 +179,11 @@ const FlatListChart = ({
     },
     (currentValue, previousValue) => {
       if (setSelectedRange) {
-        if (currentValue?.p0 !== previousValue?.p0 || currentValue?.p1 !== previousValue?.p1) {
+        const changed =
+          currentValue === null || previousValue == null
+            ? currentValue !== (previousValue ?? null)
+            : currentValue.p0 !== previousValue.p0 || currentValue.p1 !== previousValue.p1;
+        if (changed) {
           if (!currentValue || items.length === 0) {
             scheduleOnRN(setSelectedRange, null);
           } else {

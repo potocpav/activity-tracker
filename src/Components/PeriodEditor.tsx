@@ -139,10 +139,13 @@ const Stepper = ({
   const lastX = React.useRef(0);
   const carry = React.useRef(0);
   // The gesture keeps the callbacks it was made with; this one always steps the latest period
+  // The gesture calls the latest handlers; they're updated after render, not during it
   const onStepRef = React.useRef(onDragStep);
-  onStepRef.current = onDragStep;
   const onEndRef = React.useRef(onDragEnd);
-  onEndRef.current = onDragEnd;
+  React.useLayoutEffect(() => {
+    onStepRef.current = onDragStep;
+    onEndRef.current = onDragEnd;
+  });
   const onDragStart = (x: number) => {
     lastX.current = x;
     carry.current = 0;
@@ -296,9 +299,9 @@ const PeriodEditor = ({
   const [dragged, setDragged] = React.useState<UnitPeriod | null>(null);
   const period = dragged ?? committed;
   const mode: Mode = isUnitPeriod(period) ? period.type : "all";
-  // Steps can come faster than renders while dragging, so each one starts from the last
-  const latest = React.useRef(period);
-  latest.current = period;
+  // Steps can come faster than renders while dragging, so each one starts from the last.
+  // Written in event handlers only: a ref written during render keeps the React Compiler away.
+  const dragLatest = React.useRef<UnitPeriod | null>(null);
   // Whether the To stepper shows. A range whose ends meet is still a range while edited.
   const [showUntil, setShowUntil] = React.useState(isUnitPeriod(period) && period.from !== period.to);
   const [gridEnd, setGridEnd] = React.useState<PeriodEnd | null>(null);
@@ -349,15 +352,19 @@ const PeriodEditor = ({
       : unitLabel(end === "from" ? fromUnit : toUnit);
 
   const step = (end: PeriodEnd | null, n: number, dragging: boolean) => {
-    const current = latest.current;
-    if (!isUnitPeriod(current)) return;
+    const current = (dragging ? dragLatest.current : null) ?? period;
     const next = end === null ? stepBoth(current, n, weekStart) : stepEnd(current, end, n, weekStart);
-    latest.current = next;
-    if (dragging) setDragged(next);
-    else onChange(next);
+    if (dragging) {
+      dragLatest.current = next;
+      setDragged(next);
+    } else {
+      onChange(next);
+    }
   };
   const endDrag = () => {
-    if (latest.current !== committed) onChange(latest.current);
+    const last = dragLatest.current;
+    dragLatest.current = null;
+    if (last !== null && last !== committed) onChange(last);
     setDragged(null);
   };
 

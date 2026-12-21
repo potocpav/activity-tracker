@@ -84,7 +84,7 @@ const MenuBase: React.FC<MenuProps> = ({ visible, onDismiss, anchor, children })
   const anchorRef = useRef<ComponentRef<typeof View>>(null);
   const [anchorRect, setAnchorRect] = useState<Rect | null>(null);
   const [position, setPosition] = useState<Position | null>(null);
-  const appear = useRef(new Animated.Value(0)).current;
+  const [appear] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
     if (!visible) {

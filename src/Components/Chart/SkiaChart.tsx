@@ -1,9 +1,20 @@
 import React, { ComponentRef, Fragment, useRef, useState, useEffect } from "react";
 import { View, Platform, useWindowDimensions, LayoutChangeEvent, LayoutRectangle } from "react-native";
-import { Canvas, matchFont, Text as SkiaText, vec, Line, Skia, Path, rect, Group } from "@shopify/react-native-skia";
+import {
+  Canvas,
+  matchFont,
+  Text as SkiaText,
+  vec,
+  Line,
+  Skia,
+  Path,
+  rect,
+  Group,
+  SkFont,
+} from "@shopify/react-native-skia";
 import { SubUnit } from "../../Model/StoreTypes";
 import { renderShortFormValue } from "../../Model/Unit";
-import { useAnimatedReaction, useSharedValue, SharedValue } from "react-native-reanimated";
+import { useAnimatedReaction, useDerivedValue, useSharedValue, SharedValue } from "react-native-reanimated";
 import { cmpMajorTicks } from "./Common";
 
 const fontFamily = Platform.select({ default: "sans-serif" });
@@ -35,6 +46,49 @@ type SkiaChartData = {
   view: SharedValue<Rect>;
   viewportShared: SharedValue<Viewport>;
   children?: React.ReactNode;
+};
+
+type Ticks = { values: number[]; labels: string[] };
+
+type TickProps = {
+  axis: "x" | "y";
+  ticks: SharedValue<Ticks>;
+  index: number;
+  view: SharedValue<Rect>;
+  viewport: Viewport;
+  color: string;
+  xLabelPadding: number;
+  yLabelPadding: number;
+};
+
+/** Where tick `index` sits on the canvas, NaN while there is no such tick */
+const useTickPosition = ({ axis, ticks, index, view, viewport }: TickProps) =>
+  useDerivedValue(() => {
+    const value = ticks.value.values[index] ?? NaN;
+    return axis === "x" ? xToCanvas(view.value, viewport, value) : yToCanvas(view.value, viewport, value);
+  });
+
+/** One grid line. A component per tick, so that each has its own hooks. */
+const TickLine = (props: TickProps & { clip: ReturnType<typeof rect> }) => {
+  const { axis, viewport } = props;
+  const position = useTickPosition(props);
+  const p1 = useDerivedValue(() =>
+    axis === "x" ? vec(position.value, viewport.top) : vec(viewport.left, position.value),
+  );
+  const p2 = useDerivedValue(() =>
+    axis === "x" ? vec(position.value, viewport.bottom) : vec(viewport.right, position.value),
+  );
+  return <Line clip={props.clip} p1={p1} p2={p2} color={props.color} strokeWidth={0} opacity={0.5} />;
+};
+
+/** One tick's label */
+const TickLabel = (props: TickProps & { font: SkFont }) => {
+  const { axis, ticks, index, viewport, xLabelPadding, yLabelPadding } = props;
+  const position = useTickPosition(props);
+  const x = useDerivedValue(() => (axis === "x" ? position.value - 5 : viewport.left - 15 - yLabelPadding));
+  const y = useDerivedValue(() => (axis === "x" ? viewport.bottom + xLabelPadding + 7 : position.value + 3));
+  const text = useDerivedValue(() => ticks.value.labels[index] ?? "");
+  return <SkiaText x={x} y={y} color={props.color} font={props.font} text={text} />;
 };
 
 const SkiaChart = ({ gridLineColor, view, viewportShared, children }: SkiaChartData) => {
@@ -77,23 +131,9 @@ const SkiaChart = ({ gridLineColor, view, viewportShared, children }: SkiaChartD
     viewport.bottom - viewport.top,
   );
 
-  const xTickLine = [...Array(xNumTicks * 2).keys()].map(() => ({
-    x: useSharedValue(NaN),
-    p1: useSharedValue(vec(NaN, NaN)),
-    p2: useSharedValue(vec(NaN, NaN)),
-    labelX: useSharedValue(NaN),
-    labelY: useSharedValue(NaN),
-    label: useSharedValue(""),
-  }));
-
-  const yTickLine = [...Array(yNumTicks * 2).keys()].map(() => ({
-    y: useSharedValue(NaN),
-    p1: useSharedValue(vec(NaN, NaN)),
-    p2: useSharedValue(vec(NaN, NaN)),
-    labelX: useSharedValue(NaN),
-    labelY: useSharedValue(NaN),
-    label: useSharedValue(""),
-  }));
+  // Tick values and labels; each tick's line and label follow the view in their own component
+  const xTicks = useSharedValue<Ticks>({ values: [], labels: [] });
+  const yTicks = useSharedValue<Ticks>({ values: [], labels: [] });
 
   useAnimatedReaction(
     () => {
@@ -104,18 +144,9 @@ const SkiaChart = ({ gridLineColor, view, viewportShared, children }: SkiaChartD
     (value, oldValue) => {
       if (Math.floor(value.view.x.max) !== Math.floor(oldValue?.view.x.max ?? NaN)) {
         const unitX: SubUnit = { type: "time", unit: "seconds" };
-        const xTicks = cmpMajorTicks(unitX, value.view.x, xNumTicks);
-        const xTickLabels = xTicks.map((tick) => renderShortFormValue(tick, unitX));
-        const xTickLabelBoxes = xTickLabels.map((label) => font.measureText(label));
-
-        xTickLine.forEach((state, index) => {
-          state.x.set(xTicks[index]);
-          state.p1.set(vec(xToCanvas(value.view, viewport, xTicks[index]), viewport.top));
-          state.p2.set(vec(xToCanvas(value.view, viewport, xTicks[index]), viewport.bottom));
-          state.labelX.set(xToCanvas(value.view, viewport, xTicks[index]) - xTickLabelBoxes[index]?.width / 2);
-          state.labelY.set(viewport.bottom + xLabelPadding - xTickLabelBoxes[index]?.y);
-          state.label.set(xTickLabels[index] ?? "");
-        });
+        const xTicks_ = cmpMajorTicks(unitX, value.view.x, xNumTicks);
+        const xTickLabels = xTicks_.map((tick) => renderShortFormValue(tick, unitX));
+        xTicks.set({ values: xTicks_, labels: xTickLabels });
       }
     },
   );
@@ -129,18 +160,9 @@ const SkiaChart = ({ gridLineColor, view, viewportShared, children }: SkiaChartD
     (value, oldValue) => {
       if (Math.floor(value.view.y.max) !== Math.floor(oldValue?.view.y.max ?? 0)) {
         const unitY: SubUnit = { type: "weight", unit: "kg" };
-        const yTicks = cmpMajorTicks(unitY, { min: value.view.y.min, max: value.view.y.max + 2 }, yNumTicks);
-        const yTickLabels = yTicks.map((tick) => renderShortFormValue(tick, unitY));
-        const yTickLabelBoxes = yTickLabels.map((label) => font.measureText(label));
-
-        yTickLine.forEach((state, index) => {
-          state.y.set(yTicks[index]);
-          state.p1.set(vec(viewport.left, yToCanvas(value.view, viewport, yTicks[index])));
-          state.p2.set(vec(viewport.right, yToCanvas(value.view, viewport, yTicks[index])));
-          state.labelX.set(viewport.left - yTickLabelBoxes[index]?.width - yLabelPadding);
-          state.labelY.set(yToCanvas(value.view, viewport, yTicks[index]) + yTickLabelBoxes[index]?.height * 0.4);
-          state.label.set(yTickLabels[index] ?? "");
-        });
+        const yTicks_ = cmpMajorTicks(unitY, { min: value.view.y.min, max: value.view.y.max + 2 }, yNumTicks);
+        const yTickLabels = yTicks_.map((tick) => renderShortFormValue(tick, unitY));
+        yTicks.set({ values: yTicks_, labels: yTickLabels });
       }
     },
   );
@@ -159,26 +181,8 @@ const SkiaChart = ({ gridLineColor, view, viewportShared, children }: SkiaChartD
     .close()
     .detach();
 
-  useAnimatedReaction(
-    () => {
-      return view.value;
-    },
-    (view, _) => {
-      for (let i = 0; i < xTickLine.length; i++) {
-        xTickLine[i].p1.set(vec(xToCanvas(view, viewport, xTickLine[i].x.value), viewport.top));
-        xTickLine[i].p2.set(vec(xToCanvas(view, viewport, xTickLine[i].x.value), viewport.bottom));
-        xTickLine[i].labelX.set(xToCanvas(view, viewport, xTickLine[i].x.value) - 5);
-        xTickLine[i].labelY.set(viewport.bottom + xLabelPadding + 7);
-      }
-
-      for (let i = 0; i < yTickLine.length; i++) {
-        yTickLine[i].p1.set(vec(viewport.left, yToCanvas(view, viewport, yTickLine[i].y.value)));
-        yTickLine[i].p2.set(vec(viewport.right, yToCanvas(view, viewport, yTickLine[i].y.value)));
-        yTickLine[i].labelX.set(viewport.left - 15 - yLabelPadding);
-        yTickLine[i].labelY.set(yToCanvas(view, viewport, yTickLine[i].y.value) + 3);
-      }
-    },
-  );
+  const tickIndices = (n: number) => [...Array(n * 2).keys()];
+  const tickProps = { view, viewport, color: gridLineColor, xLabelPadding, yLabelPadding };
 
   return (
     <View key="root" ref={rootRef} style={{ flex: 1, position: "relative", overflow: "hidden" }} onLayout={onLayout}>
@@ -202,49 +206,19 @@ const SkiaChart = ({ gridLineColor, view, viewportShared, children }: SkiaChartD
             />
 
             <Group clip={viewportClip}>
-              {xTickLine.map((tick, index) => (
-                <Line
-                  key={`x-${index}`}
-                  clip={viewportClip}
-                  p1={tick.p1}
-                  p2={tick.p2}
-                  color={gridLineColor}
-                  strokeWidth={0}
-                  opacity={0.5}
-                />
+              {tickIndices(xNumTicks).map((index) => (
+                <TickLine key={`x-${index}`} axis="x" ticks={xTicks} index={index} clip={viewportClip} {...tickProps} />
               ))}
-              {yTickLine.map((tick, index) => (
-                <Line
-                  key={`y-${index}`}
-                  clip={viewportClip}
-                  p1={tick.p1}
-                  p2={tick.p2}
-                  color={gridLineColor}
-                  strokeWidth={0}
-                  opacity={0.5}
-                />
+              {tickIndices(yNumTicks).map((index) => (
+                <TickLine key={`y-${index}`} axis="y" ticks={yTicks} index={index} clip={viewportClip} {...tickProps} />
               ))}
             </Group>
             <Fragment>
-              {xTickLine.map((tick, index) => (
-                <SkiaText
-                  key={`x-${index}-text`}
-                  x={tick.labelX}
-                  y={tick.labelY}
-                  color={gridLineColor}
-                  font={font}
-                  text={tick.label}
-                />
+              {tickIndices(xNumTicks).map((index) => (
+                <TickLabel key={`x-${index}-text`} axis="x" ticks={xTicks} index={index} font={font} {...tickProps} />
               ))}
-              {yTickLine.map((tick, index) => (
-                <SkiaText
-                  key={`y-${index}-text`}
-                  x={tick.labelX}
-                  y={tick.labelY}
-                  color={gridLineColor}
-                  font={font}
-                  text={tick.label}
-                />
+              {tickIndices(yNumTicks).map((index) => (
+                <TickLabel key={`y-${index}-text`} axis="y" ticks={yTicks} index={index} font={font} {...tickProps} />
               ))}
             </Fragment>
             <Group clip={viewportClip}>{children}</Group>

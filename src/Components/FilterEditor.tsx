@@ -125,7 +125,8 @@ const FilterEditor = ({
   const [sortMenuVisible, setSortMenuVisible] = React.useState(false);
 
   const setBound = (subUnitName: string | null, end: "min" | "max", text: string) => {
-    const next: Bounds = { ...bounds, [boundsKey(subUnitName)]: { ...bounds[boundsKey(subUnitName)], [end]: text } };
+    const key = boundsKey(subUnitName);
+    const next: Bounds = { ...bounds, [key]: { ...bounds[key], [end]: text } };
     setBounds(next);
     const valueConstraints: ValueConstraint[] = subUnits
       .map((subUnit) => ({

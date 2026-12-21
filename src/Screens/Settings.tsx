@@ -20,6 +20,58 @@ import { defaultGraphs, defaultCalendar, defaultStats } from "../Model/DefaultAc
 import * as Crypto from "expo-crypto";
 import { authenticate, deauthenticate, useAuthenticated } from "../Model/useAuthenticated";
 
+/**
+ * Turns Loop Habit Tracker's habits and repetitions into activities. Outside the screen,
+ * whose React Compiler pass can't handle this inside a try block.
+ */
+const loopHabitsToActivities = (habits: unknown[], repetitions: unknown[]): NewActivity[] => {
+  let activities: NewActivity[] = [];
+
+  for (const habit of habits as any) {
+    const isNumeric = habit.type === 1;
+    const dataPoints = repetitions
+      .filter((r: any) => r.habit === habit.id)
+      .filter((r: any) => isNumeric || r.value === 2)
+      .map((r: any) => {
+        const date = dayToISO(D.fromDate(new Date(r.timestamp)));
+        const note = r.notes === "" ? {} : { note: r.notes };
+        if (isNumeric) {
+          return {
+            uuid: Crypto.randomUUID(),
+            date: date,
+            value: r.value / 1000,
+            ...note,
+          };
+        } else {
+          return {
+            uuid: Crypto.randomUUID(),
+            date: date,
+            ...note,
+          };
+        }
+      });
+
+    const unit: Unit = isNumeric ? { type: "single", unit: { type: "number", symbol: habit.unit } } : { type: "none" };
+    const activity: NewActivity = {
+      uuid: Crypto.randomUUID(),
+      name: habit.name,
+      description: habit.question,
+      unit: unit,
+      dataPoints: dataPoints,
+      tagGroups: [],
+      color: habit.color,
+      stats: defaultStats(unit),
+      calendars: [defaultCalendar(unit)],
+      graphs: defaultGraphs(unit),
+      dataFilter: defaultDataFilter(),
+      special: null,
+      locked: false,
+    };
+    activities.push(activity);
+  }
+  return activities;
+};
+
 const Settings = () => {
   const navigation = useNavigation();
   const themeState = useStore((state: any) => state.theme);
@@ -115,52 +167,7 @@ const Settings = () => {
         const habits = db.getAllSync("SELECT * FROM Habits ORDER BY position ASC");
         const repetitions = db.getAllSync("SELECT * FROM Repetitions ORDER BY timestamp ASC");
 
-        let activities: NewActivity[] = [];
-
-        for (const habit of habits as any) {
-          const isNumeric = habit.type === 1;
-          const dataPoints = repetitions
-            .filter((r: any) => r.habit === habit.id)
-            .filter((r: any) => isNumeric || r.value === 2)
-            .map((r: any) => {
-              const date = dayToISO(D.fromDate(new Date(r.timestamp)));
-              const note = r.notes === "" ? {} : { note: r.notes };
-              if (isNumeric) {
-                return {
-                  uuid: Crypto.randomUUID(),
-                  date: date,
-                  value: r.value / 1000,
-                  ...note,
-                };
-              } else {
-                return {
-                  uuid: Crypto.randomUUID(),
-                  date: date,
-                  ...note,
-                };
-              }
-            });
-
-          const unit: Unit = isNumeric
-            ? { type: "single", unit: { type: "number", symbol: habit.unit } }
-            : { type: "none" };
-          const activity: NewActivity = {
-            uuid: Crypto.randomUUID(),
-            name: habit.name,
-            description: habit.question,
-            unit: unit,
-            dataPoints: dataPoints,
-            tagGroups: [],
-            color: habit.color,
-            stats: defaultStats(unit),
-            calendars: [defaultCalendar(unit)],
-            graphs: defaultGraphs(unit),
-            dataFilter: defaultDataFilter(),
-            special: null,
-            locked: false,
-          };
-          activities.push(activity);
-        }
+        const activities = loopHabitsToActivities(habits, repetitions);
         addActivityTab("Loop Habits", activities);
         ToastAndroid.show("Imported habits into a new tab", ToastAndroid.SHORT);
         navigation.navigate("Activities" as never);

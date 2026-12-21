@@ -90,50 +90,64 @@ const EditDataPoint: FC<EditDataPointProps> = ({ navigation, route }) => {
   const dateInputRef = useRef<InputWrapperRef>(undefined);
   const dateError = dateErrorOf(inputDay, today);
 
-  let inputValues: {
+  // Each value field: its sub-unit and the text it opened with (before any draft)
+  const fields: { subUnit: { name: string | null; unit: SubUnit }; initial: string }[] =
+    activity.unit.type === "single"
+      ? [
+          {
+            subUnit: { name: null, unit: activity.unit.unit },
+            initial: numberToString(
+              singleValueOrNull(dataPoints.map((dp) => dp.value as number | undefined)),
+              activity.unit.unit,
+            ),
+          },
+        ]
+      : activity.unit.type === "multiple"
+        ? activity.unit.values.map((u) => ({
+            subUnit: u,
+            initial: numberToString(
+              singleValueOrNull(
+                dataPoints.map((dp) => (dp.value as Record<string, number> | undefined)?.[u.name] ?? null),
+              ),
+              u.unit,
+            ),
+          }))
+        : [];
+  const keyOf = (subUnit: { name: string | null }) => subUnit.name ?? "";
+
+  // One state per kind, keyed by sub-unit, rather than hooks per field: the field count
+  // comes from the unit, and hooks in a loop keep the React Compiler from this screen
+  const [valueTexts, setValueTexts] = useState<Record<string, string>>(() =>
+    Object.fromEntries(fields.map((f) => [keyOf(f.subUnit), restoredValues?.[keyOf(f.subUnit)] ?? f.initial])),
+  );
+  const [valueBlocked, setValueBlocked] = useState<Record<string, string | null>>({});
+  const [valueRefs] = useState<Record<string, React.RefObject<InputWrapperRef>>>(() =>
+    Object.fromEntries(fields.map((f) => [keyOf(f.subUnit), { current: undefined } as any])),
+  );
+
+  const inputValues: {
     subUnit: { name: string | null; unit: SubUnit };
     /** The value the screen was opened with, before any draft */
     initial: string;
     value: [string, (text: string) => void];
-  }[];
-
-  switch (activity.unit.type) {
-    case "none":
-      inputValues = [];
-      break;
-    case "single":
-      const value: number | null = singleValueOrNull(dataPoints.map((dp) => dp.value as number | undefined));
-      const initial = numberToString(value, activity.unit.unit);
-      inputValues = [
-        {
-          subUnit: { name: null, unit: activity.unit.unit },
-          initial,
-          value: useState<string>(restoredValues?.[""] ?? initial),
-        },
-      ];
-      break;
-    case "multiple":
-      inputValues = activity.unit.values.map((u) => {
-        const value: number | null = singleValueOrNull(
-          dataPoints.map((dp) => {
-            const value = dp.value as Record<string, number> | undefined;
-            return value?.[u.name] ?? null;
-          }),
-        );
-        const initial = numberToString(value, u.unit);
-        return {
-          subUnit: u,
-          initial,
-          value: useState<string>(restoredValues?.[u.name] ?? initial),
-        };
-      });
-      break;
-  }
-
-  let inputValueDisabled: [string | null, (disabled: string | null) => void][] = inputValues.map((v) =>
-    useState<string | null>(null),
-  );
-  let inputValueRefs: React.RefObject<InputWrapperRef>[] = inputValues.map((v) => useRef<InputWrapperRef>(undefined));
+  }[] = fields.map((f) => ({
+    ...f,
+    value: [
+      valueTexts[keyOf(f.subUnit)] ?? f.initial,
+      (text: string) => {
+        const key = keyOf(f.subUnit);
+        setValueTexts((current) => ({ ...current, [key]: text }));
+      },
+    ],
+  }));
+  const inputValueDisabled: [string | null, (disabled: string | null) => void][] = fields.map((f) => [
+    valueBlocked[keyOf(f.subUnit)] ?? null,
+    (disabled: string | null) => {
+      const key = keyOf(f.subUnit);
+      setValueBlocked((current) => ({ ...current, [key]: disabled }));
+    },
+  ]);
+  const inputValueRefs: React.RefObject<InputWrapperRef>[] = fields.map((f) => valueRefs[keyOf(f.subUnit)]);
   let inputValueErrors: (string | null)[] = inputValues.map((v, idx) => {
     let error: string | null = null;
     let numValue = stringToNumber(v.value[0], v.subUnit.unit);

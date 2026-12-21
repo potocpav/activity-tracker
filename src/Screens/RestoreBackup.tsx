@@ -1,4 +1,4 @@
-import React, { Fragment, useMemo, useState } from "react";
+import { Fragment, useState } from "react";
 import { Alert, Pressable, ScrollView, StyleSheet, Text, ToastAndroid, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
@@ -54,7 +54,7 @@ const RestoreBackup = ({ navigation, route }: { navigation: any; route: { params
     deletedTags: state.deletedTags,
   };
   // Compared once, against the data as it was when the screen opened
-  const rows = useMemo(() => (backup === null ? [] : restoreRows(local, backup.model)), [backup]);
+  const [rows] = useState(() => (backup === null ? [] : restoreRows(local, backup.model)));
   // While locked activities are hidden, they are listed and restored as usual, but under a
   // placeholder name until unlocked with the header's lock
   const authenticated = useAuthenticated();

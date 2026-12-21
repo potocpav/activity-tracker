@@ -32,7 +32,7 @@ const EditTabs = ({ navigation }: { navigation: any }) => {
   const tabActivities = useMemo(() => {
     const byTab: Record<string, ActivityType[]> = {};
     for (const activity of Object.values(activities)) {
-      (byTab[activity.tabUuid] ??= []).push(activity);
+      byTab[activity.tabUuid] = [...(byTab[activity.tabUuid] ?? []), activity];
     }
     return byTab;
   }, [activities]);

@@ -1,4 +1,4 @@
-import React, { useState, useRef, useLayoutEffect, useMemo, useEffect } from "react";
+import React, { useState, useLayoutEffect, useMemo, useEffect } from "react";
 import {
   Alert,
   StyleSheet,
@@ -260,19 +260,23 @@ const Activities: React.FC<ActivitiesProps> = ({ navigation }) => {
   // The current tab; a stale uuid (say, from before an import) falls back to the first tab
   const currentTab: ActivityTab = tabs.find((tab) => tab.uuid === currentTabUuid) ?? tabs[0];
   // Locked activities are only listed once the user has authenticated
-  const isHidden = (activity: ActivityType) => activity.locked && hideLockedActivities && !authenticated;
-  const visibleActivities = useMemo(
-    () => byOrder(Object.values(activities).filter((a) => a.tabUuid === currentTab.uuid)).filter((a) => !isHidden(a)),
-    [activities, currentTab.uuid, hideLockedActivities, authenticated],
-  );
+  const visibleActivities = useMemo(() => {
+    const isHidden = (activity: ActivityType) => activity.locked && hideLockedActivities && !authenticated;
+    return byOrder(Object.values(activities).filter((a) => a.tabUuid === currentTab.uuid)).filter((a) => !isHidden(a));
+  }, [activities, currentTab.uuid, hideLockedActivities, authenticated]);
 
   // Which side the current tab came from, for the list's entering animation
   const tabIndex = tabs.indexOf(currentTab);
-  const previousTabIndex = useRef(tabIndex);
-  const tabDirection = tabIndex >= previousTabIndex.current ? "right" : "left";
-  useEffect(() => {
-    previousTabIndex.current = tabIndex;
-  }, [tabIndex]);
+  // Kept in state, updated during render when the tab changes (a ref read during render
+  // keeps the React Compiler from this screen)
+  const [tabMove, setTabMove] = useState<{ index: number; direction: "left" | "right" }>({
+    index: tabIndex,
+    direction: "right",
+  });
+  if (tabMove.index !== tabIndex) {
+    setTabMove({ index: tabIndex, direction: tabIndex >= tabMove.index ? "right" : "left" });
+  }
+  const tabDirection = tabMove.index !== tabIndex ? (tabIndex >= tabMove.index ? "right" : "left") : tabMove.direction;
   // The list is drawn as one layer only while it slides in (see below): kept on, it would
   // have to be redrawn on every frame of scrolling
   const [compositedTab, setCompositedTab] = useState<string | null>(null);

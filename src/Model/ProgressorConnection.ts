@@ -337,16 +337,17 @@ export const requestBattery = () => send(COMMAND.battery);
  * Keeps the scan going while the calling screen is open: "auto" connects to remembered
  * devices as they show up, "discover" lists every Progressor nearby.
  */
+// Counted here, outside the hook: the React Compiler won't compile a hook that changes module variables
+const requestScan = (kind: "auto" | "discover", delta: 1 | -1) => {
+  if (kind === "auto") autoRequests += delta;
+  else discoverRequests += delta;
+};
+
 export const useProgressorScan = (kind: "auto" | "discover") => {
   useEffect(() => {
     bleManager();
-    if (kind === "auto") {
-      autoRequests++;
-      set({ autoConnectPaused: false });
-    } else {
-      discoverRequests++;
-      set({ found: [] });
-    }
+    requestScan(kind, 1);
+    set(kind === "auto" ? { autoConnectPaused: false } : { found: [] });
     let active = true;
     devicesLoaded().then(async () => {
       // Ask for permissions on opening the screen only when there is something to connect to
@@ -355,8 +356,7 @@ export const useProgressorScan = (kind: "auto" | "discover") => {
     });
     return () => {
       active = false;
-      if (kind === "auto") autoRequests--;
-      else discoverRequests--;
+      requestScan(kind, -1);
       updateScan();
     };
   }, [kind]);
