@@ -20,10 +20,18 @@
 #### Major
 
 - **Edit several data points at once**: select them in the data list and tap the pencil. Tick the fields to change on all of them; the rest stay as they are
-- **Progressor connects by itself**: once connected, the Progressor screen reconnects to your device whenever it is nearby, and shows whether it is connected. Recording starts reliably, Tare works while recording, and a workout left for over an hour starts afresh
+- **Progressor connects by itself**: once connected, the Progressor screen reconnects to your device whenever it is nearby, and shows whether it is connected. Connect Device lists your devices (with battery, Disconnect and Forget) and the ones nearby. Recording starts reliably, and losing the device mid-recording says so
+- **Alternate tags after each pull**: for Progressor activities, pick a tag group (say Left → Right) and the selected tag moves on to the next one after every pull
+- **Clearer Progressor graph**: each pull is a shaded band with its average weight and length, the current pull is highlighted once it's long enough to count, and the scale adapts smoothly from under a kilo to a hundred, with your minimum pull weight as a dashed line
 
 #### Minor
 
+- Progressor: Tare works while recording; the screen stays on while recording; recording pauses when the app goes to the background
+- Progressor: the Rest timer turns into a Pull timer during a pull, and the next rep shows on one line with its tags and, during a pull, its average weight
+- Progressor: a compact layout without the graph for split screen
+- Progressor: a workout left for over an hour starts afresh, instead of showing odd times
+- Smoother screens throughout the app, the Progressor screen in particular, which could lag by seconds
+- Period editor: lighter buttons and arrows, and From/To above their pickers
 - In the data list, a day's checkbox selects all its points when only some are selected
 
 ### 4.1.0 (2026-12-20)
