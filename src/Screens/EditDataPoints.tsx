@@ -34,42 +34,32 @@ const pointValue = (point: DataPoint, name: string | null): number | null => {
   return typeof point.value === "object" && point.value !== null ? (point.value[name] ?? null) : null;
 };
 
-/** What the screen opened with: each field's shared value, or that the points differ */
+/** What the screen opened with: each field's shared value, empty where the points differ */
 type Initial = {
   day: D.Day | null;
   note: string;
-  noteDiffers: boolean;
   values: Record<string, string>;
-  valuesDiffer: Record<string, boolean>;
   tags: Record<string, TagName | null>;
-  tagsDiffer: Record<string, boolean>;
 };
 
 const initialOf = (activity: ActivityType, points: DataPoint[]): Initial => {
   const date = sharedValue(points.map((p) => p.date));
   const note = sharedValue(points.map((p) => p.note ?? ""));
   const values: Record<string, string> = {};
-  const valuesDiffer: Record<string, boolean> = {};
   for (const sub of subUnitsOf(activity)) {
     const shared = sharedValue(points.map((p) => pointValue(p, sub.name)));
     values[sub.name ?? ""] = shared === undefined ? "" : numberToString(shared.value, sub.unit);
-    valuesDiffer[sub.name ?? ""] = shared === undefined;
   }
   const tags: Record<string, TagName | null> = {};
-  const tagsDiffer: Record<string, boolean> = {};
   for (const group of activity.tagGroups) {
     const shared = sharedValue(points.map((p) => tagInGroup(p.tags, group)));
     tags[group.uuid] = shared?.value ?? null;
-    tagsDiffer[group.uuid] = shared === undefined;
   }
   return {
     day: date === undefined ? null : dayFromISO(date.value),
     note: note?.value ?? "",
-    noteDiffers: note === undefined,
     values,
-    valuesDiffer,
     tags,
-    tagsDiffer,
   };
 };
 
@@ -77,7 +67,7 @@ const initialOf = (activity: ActivityType, points: DataPoint[]): Initial => {
  * Edits several data points at once. Every field is a row with a checkbox: a checked row
  * is set on all the points, an unchecked one is left as it is on each. Changing a row
  * checks it; unchecking puts it back as it opened. Fields the points share show their
- * value; others show that they differ.
+ * value; others are empty.
  */
 const EditDataPoints = ({ navigation, route }: { navigation: any; route: any }) => {
   const { activityUuid, inputData, draftKey: reopenedKey } = route.params;
@@ -312,9 +302,7 @@ const EditDataPoints = ({ navigation, route }: { navigation: any; route: any }) 
       <SystemBars style={{ statusBar: "light", navigationBar: theme.variant == "light" ? "dark" : "light" }} />
       <ScrollView keyboardShouldPersistTaps="handled">
         <SafeAreaView style={{ gap: 10, padding: 10 }} edges={["left", "right", "bottom"]}>
-          <Text style={styles.hint}>
-            Checked fields are set on all {points.length} points; others stay as they are.
-          </Text>
+          <Text style={styles.hint}>Checked fields are set on all points; others stay as they are.</Text>
 
           {Row({
             field: "date",
@@ -325,7 +313,7 @@ const EditDataPoints = ({ navigation, route }: { navigation: any; route: any }) 
                   setDay(next);
                   markEdited("date");
                 }}
-                placeholder={initial.day === null ? "Different dates" : "Select date"}
+                placeholder=""
                 today={today}
                 weekStart={weekStart}
                 activityColor={activity.color}
@@ -349,13 +337,6 @@ const EditDataPoints = ({ navigation, route }: { navigation: any; route: any }) 
                       activityColor={activity.color}
                       unit={sub.unit}
                       label={valueLabel(sub)}
-                      placeholder={
-                        isEdited(field)
-                          ? "Empty: removes the value"
-                          : initial.valuesDiffer[name]
-                            ? "Different values"
-                            : undefined
-                      }
                       error={showErrors ? valueError(sub) : null}
                       inputWrapperRef={valueRefs.current[name] as any}
                       value={values[name]}
@@ -380,9 +361,7 @@ const EditDataPoints = ({ navigation, route }: { navigation: any; route: any }) 
                   setNote(text);
                   markEdited("note");
                 }}
-                placeholder={
-                  isEdited("note") ? "Empty: removes the note" : initial.noteDiffers ? "Different notes" : "Note"
-                }
+                placeholder="Note"
                 theme={theme}
               />
             ),
@@ -409,9 +388,6 @@ const EditDataPoints = ({ navigation, route }: { navigation: any; route: any }) 
                         palette={palette}
                         theme={theme}
                       />
-                      {!isEdited(field) && initial.tagsDiffer[group.uuid] && (
-                        <Text style={styles.hint}>Different tags</Text>
-                      )}
                     </View>
                   ),
                 })}

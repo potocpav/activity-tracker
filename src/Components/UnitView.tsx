@@ -644,13 +644,10 @@ export const ValueEditor = ({
   activityColor,
   onChange,
   setSubmitDisabled, // whether to disable submitting the value
-  placeholder,
 }: {
   unit: SubUnit;
   label: string;
   value: string;
-  // Shown while the value is empty, e.g. "Different values" when editing several points
-  placeholder?: string;
   error: string | null;
   // Both are only wanted where the value is submitted: a screen that just reads a value,
   // like the data filter, has nothing to shake and nothing to block.
@@ -724,7 +721,6 @@ export const ValueEditor = ({
         >
           <TextField
             label={label}
-            placeholder={placeholder}
             value={value}
             onChangeText={(text) => onChange(text)}
             keyboardType="numeric"
@@ -780,7 +776,6 @@ export const ValueEditor = ({
                       <TextField
                         containerStyle={{ flex: 1 }}
                         label={label}
-                        placeholder={placeholder}
                         value={value}
                         onChangeText={onChange}
                         activityColor={activityColor}
@@ -796,7 +791,6 @@ export const ValueEditor = ({
                       <TextField
                         containerStyle={{ flex: 1 }}
                         label={label}
-                        placeholder={placeholder}
                         value={timerActive ? addTimerToValue(value) : value}
                         editable={!timerActive}
                         onChangeText={onChange}
@@ -823,7 +817,6 @@ export const ValueEditor = ({
                   <TextField
                     containerStyle={{ flex: 1 }}
                     label={label}
-                    placeholder={placeholder}
                     value={value}
                     onChangeText={(text) => onChange(text)}
                     keyboardType="numeric"
@@ -867,7 +860,6 @@ export const ValueEditor = ({
                 <TextField
                   containerStyle={{ flex: 1 }}
                   label={label}
-                  placeholder={placeholder}
                   value={value}
                   onChangeText={(text) => onChange(text)}
                   keyboardType="numeric"
