@@ -775,7 +775,7 @@ const BleScaleInputInner: React.FC<BleScaleInputInnerProps> = ({
                   length shows in the Pull timer above) */}
               <DataPointContainer
                 theme={theme}
-                style={{ flex: 1, borderWidth: 1, borderColor: theme.primary }}
+                style={{ flex: 1 }}
                 selected={false}
                 enableSwipeToDelete={false}
               >
