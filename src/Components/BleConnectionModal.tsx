@@ -48,40 +48,46 @@ const BleConnectionModal: FC<{ navigation: any }> = ({ navigation }) => {
     return found.some((d) => d.id === device.id) ? "Nearby" : "Not in range";
   };
 
+  // The device's line, then (for the connected device) its own line for Disconnect, as
+  // the name, status and buttons don't fit one line on a phone
   const row = (device: RememberedDevice, detail: string | null, onForget: (() => void) | null) => (
-    <View key={device.id} style={styles.row}>
-      <Pressable
-        onPress={() => pick(device)}
-        accessibilityRole="button"
-        android_ripple={{ color: theme.elevation3 }}
-        style={styles.rowMain}
-      >
-        <MaterialCommunityIcons name="bluetooth" size={22} color={theme.primary} />
-        <View style={{ flex: 1 }}>
-          <Text style={styles.name}>{device.name}</Text>
-          {detail !== null && <Text style={styles.detail}>{detail}</Text>}
-        </View>
-      </Pressable>
-      {current?.id === device.id && (
+    <View key={device.id} style={styles.card}>
+      <View style={styles.row}>
         <Pressable
-          onPress={() => disconnect()}
+          onPress={() => pick(device)}
           accessibilityRole="button"
           android_ripple={{ color: theme.elevation3 }}
-          style={styles.disconnect}
+          style={styles.rowMain}
         >
-          <Text style={styles.disconnectText}>{status === "connected" ? "Disconnect" : "Cancel"}</Text>
+          <MaterialCommunityIcons name="bluetooth" size={22} color={theme.primary} />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.name}>{device.name}</Text>
+            {detail !== null && <Text style={styles.detail}>{detail}</Text>}
+          </View>
         </Pressable>
-      )}
-      {onForget !== null && (
-        <Pressable
-          onPress={onForget}
-          accessibilityRole="button"
-          accessibilityLabel={`Forget ${device.name}`}
-          android_ripple={{ color: theme.elevation3, borderless: true }}
-          style={styles.forget}
-        >
-          <MaterialCommunityIcons name="close" size={22} color={theme.onSurfaceVariant} />
-        </Pressable>
+        {onForget !== null && (
+          <Pressable
+            onPress={onForget}
+            accessibilityRole="button"
+            accessibilityLabel={`Forget ${device.name}`}
+            android_ripple={{ color: theme.elevation3, borderless: true }}
+            style={styles.forget}
+          >
+            <MaterialCommunityIcons name="close" size={22} color={theme.onSurfaceVariant} />
+          </Pressable>
+        )}
+      </View>
+      {current?.id === device.id && (
+        <View style={styles.actions}>
+          <Pressable
+            onPress={() => disconnect()}
+            accessibilityRole="button"
+            android_ripple={{ color: theme.elevation3 }}
+            style={styles.disconnect}
+          >
+            <Text style={styles.disconnectText}>{status === "connected" ? "Disconnect" : "Cancel"}</Text>
+          </Pressable>
+        </View>
       )}
     </View>
   );
@@ -138,12 +144,20 @@ const getStyles = (theme: Theme) =>
       color: theme.error,
       fontSize: 14,
     },
-    row: {
-      flexDirection: "row",
-      alignItems: "center",
+    card: {
       borderRadius: 10,
       backgroundColor: theme.elevation1,
       overflow: "hidden",
+    },
+    row: {
+      flexDirection: "row",
+      alignItems: "center",
+    },
+    actions: {
+      flexDirection: "row",
+      justifyContent: "flex-end",
+      paddingHorizontal: 4,
+      paddingBottom: 4,
     },
     rowMain: {
       flex: 1,
@@ -162,7 +176,9 @@ const getStyles = (theme: Theme) =>
       fontSize: 13,
     },
     disconnect: {
-      height: 48,
+      height: 40,
+      borderRadius: 20,
+      overflow: "hidden",
       paddingHorizontal: 12,
       alignItems: "center",
       justifyContent: "center",
