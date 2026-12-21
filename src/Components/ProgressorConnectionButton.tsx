@@ -4,9 +4,6 @@ import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { Button } from "./Element";
 import { disconnect, useProgressor, useProgressorDevices } from "../Model/ProgressorConnection";
 
-// A light green, readable on the activity-coloured header
-const CONNECTED_GREEN = "#69F0AE";
-
 /** A pulsing icon, while searching for a device */
 const Pulsing = ({ children }: { children: React.ReactNode }) => {
   const [opacity] = useState(() => new Animated.Value(1));
@@ -44,7 +41,8 @@ const ProgressorConnectionButton = ({ color, onOpenDevices }: { color: string; o
   if (status === "connected" && device !== null) {
     return (
       <Button onPress={onOpenDevices}>
-        <MaterialCommunityIcons name="bluetooth-connect" size={22} color={CONNECTED_GREEN} />
+        {label("Connected")}
+        <MaterialCommunityIcons name="bluetooth-connect" size={22} color={color} />
       </Button>
     );
   }
