@@ -949,7 +949,9 @@ const EditActivity: FC<EditActivityProps> = ({ navigation, route }) => {
                         alternateGroup === null ? "Off" : alternateGroup.tags.map((t: SetTag) => t.name).join(" → ")
                       }
                       icon="swap-horizontal"
-                      onPress={() => setAlternateDialogVisible(true)}
+                      onPress={() =>
+                        alternateGroup === null ? setAlternateDialogVisible(true) : setAlternateKey(null)
+                      }
                       right={
                         <Switch
                           value={alternateGroup !== null}
