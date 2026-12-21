@@ -372,6 +372,9 @@ const EditDataPoints = ({ navigation, route }: { navigation: any; route: any }) 
             );
           })}
 
+          {subUnits.length > 0 && (
+            <Text style={styles.header}>{activity.unit.type === "single" ? "Value:" : "Values:"}</Text>
+          )}
           {subUnits.map((sub) => {
             const name = sub.name ?? "";
             const field = valueField(sub.name);
