@@ -745,12 +745,12 @@ const BleScaleInputInner: React.FC<BleScaleInputInnerProps> = ({
   const statusDisplay = (
     <View style={styles.measurementRow}>
       <View style={styles.measurementColumn}>
-        <Text style={styles.measurementLabel}>Weight</Text>
-        <CenteredAnimatedText longestText="000.00 kg" text={currentWeight} font={largeFont} color={theme.primary} />
-      </View>
-      <View style={styles.measurementColumn}>
         <Text style={styles.measurementLabel}>Time</Text>
         <CenteredAnimatedText longestText="0:00:00" text={totalTime} font={largeFont} color={theme.primary} />
+      </View>
+      <View style={styles.measurementColumn}>
+        <Text style={styles.measurementLabel}>Weight</Text>
+        <CenteredAnimatedText longestText="000.00 kg" text={currentWeight} font={largeFont} color={theme.primary} />
       </View>
       <View style={styles.measurementColumn}>
         <Text style={styles.measurementLabel}>{pulling ? "Pull" : "Rest"}</Text>
