@@ -29,6 +29,7 @@ import Animated, {
   useSharedValue,
   useFrameCallback,
   useDerivedValue,
+  useAnimatedReaction,
   LinearTransition,
   FadeIn,
   SharedValue,
@@ -47,6 +48,7 @@ import { useFocusEffect } from "@react-navigation/native";
 import { RenderTags } from "../Components/Tags";
 import * as Crypto from "expo-crypto";
 import { withActivityLock } from "../Components/LockedActivity";
+import { scheduleOnRN } from "react-native-worklets";
 import { startRecording, stopRecording, tare, useProgressor, useProgressorScan } from "../Model/ProgressorConnection";
 import { isWorkoutStale } from "../Model/Progressor";
 import ConnectionButton from "../Components/ProgressorConnectionButton";
@@ -562,9 +564,10 @@ const BleScaleInputInner: React.FC<BleScaleInputInnerProps> = ({
 
   const totalTime = useDerivedValue(() => renderLongFormValue(Math.floor(tx.value), timeUnit));
 
+  // During a pull, the Rest timer becomes the Pull timer
   const restTime = useDerivedValue(() => {
     if (pullIndicators.value.pullActive) {
-      return "-";
+      return pullIndicators.value.pullTime.toFixed(1) + " s";
     } else {
       return renderLongFormValue(
         Math.max(
@@ -577,6 +580,14 @@ const BleScaleInputInner: React.FC<BleScaleInputInnerProps> = ({
       );
     }
   });
+
+  const [pulling, setPulling] = useState(false);
+  useAnimatedReaction(
+    () => pullIndicators.value.pullActive,
+    (active, previous) => {
+      if (active !== previous) scheduleOnRN(setPulling, active);
+    },
+  );
 
   // Pulls are a faint band over their span, up to their average, with the average as a
   // line: the active one brighter, as it grows; the finished ones fainter
@@ -749,7 +760,7 @@ const BleScaleInputInner: React.FC<BleScaleInputInnerProps> = ({
         <CenteredAnimatedText longestText="0:00:00" text={totalTime} font={largeFont} color={theme.primary} />
       </View>
       <View style={styles.measurementColumn}>
-        <Text style={styles.measurementLabel}>Rest</Text>
+        <Text style={styles.measurementLabel}>{pulling ? "Pull" : "Rest"}</Text>
         <CenteredAnimatedText longestText="00:00" text={restTime} font={largeFont} color={theme.primary} />
       </View>
     </View>
