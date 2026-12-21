@@ -750,11 +750,16 @@ const BleScaleInputInner: React.FC<BleScaleInputInnerProps> = ({
       </View>
       <View style={styles.measurementColumn}>
         <Text style={styles.measurementLabel}>Weight</Text>
-        <CenteredAnimatedText longestText="000.00 kg" text={currentWeight} font={largeFont} color={theme.primary} />
+        <CenteredAnimatedText longestText="000.00 kg" text={currentWeight} font={largeFont} color={theme.secondary} />
       </View>
       <View style={styles.measurementColumn}>
         <Text style={styles.measurementLabel}>{pulling ? "Pull" : "Rest"}</Text>
-        <CenteredAnimatedText longestText="00:00" text={restTime} font={largeFont} color={theme.primary} />
+        <CenteredAnimatedText
+          longestText="00:00"
+          text={restTime}
+          font={largeFont}
+          color={pulling ? theme.secondary : theme.primary}
+        />
       </View>
     </View>
   );
@@ -773,12 +778,7 @@ const BleScaleInputInner: React.FC<BleScaleInputInnerProps> = ({
             <Animated.View entering={FadeIn}>
               {/* One line: the rep to come and its tags, and during a pull its mean weight (its
                   length shows in the Pull timer above) */}
-              <DataPointContainer
-                theme={theme}
-                style={{ flex: 1 }}
-                selected={false}
-                enableSwipeToDelete={false}
-              >
+              <DataPointContainer theme={theme} style={{ flex: 1 }} selected={false} enableSwipeToDelete={false}>
                 <View style={styles.nextPull}>
                   <Text style={styles.nextPullText}>
                     {pulling ? "Rep" : "Next: Rep"} {pastDataPoints.length - index}
