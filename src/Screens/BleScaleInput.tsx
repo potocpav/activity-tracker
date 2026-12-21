@@ -768,7 +768,6 @@ const BleScaleInputInner: React.FC<BleScaleInputInnerProps> = ({
               threshold > 0
                 ? {
                     value: threshold,
-                    label: `min ${threshold} ${weightUnit.unit}`,
                     color: withAlpha(theme.onSurfaceVariant, 0.7),
                   }
                 : undefined

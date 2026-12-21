@@ -104,8 +104,8 @@ type SkiaChartData = {
   labelColor: string;
   // Shown once, on the top gridline's label
   unit: string;
-  // A dashed line at this value, labelled, e.g. the minimum weight of a pull
-  threshold?: { value: number; label: string; color: string };
+  // A dashed line at this value, e.g. the minimum weight of a pull
+  threshold?: { value: number; color: string };
   // The time labels under the graph, left to right
   timeLabels: [string, string, string];
   children?: React.ReactNode;
@@ -113,7 +113,7 @@ type SkiaChartData = {
 
 /**
  * A live chart: a baseline at 0, a few faint horizontal gridlines at round steps with
- * their values inside the plot, an optional threshold line, and time labels below.
+ * their values inside the plot, an optional dashed threshold line, and time labels below.
  */
 const SkiaChart = ({
   view,
@@ -164,9 +164,6 @@ const SkiaChart = ({
   const thresholdY = useDerivedValue(() => yToCanvas(view.value, viewportShared.value, thresholdValue));
   const thresholdP1 = useDerivedValue(() => vec(viewport.left, thresholdY.value));
   const thresholdP2 = useDerivedValue(() => vec(viewport.right, thresholdY.value));
-  const thresholdLabelY = useDerivedValue(() => thresholdY.value - 3);
-  const thresholdLabelX = threshold === undefined ? 0 : viewport.right - 4 - font.measureText(threshold.label).width;
-
   const onLayout = ({ nativeEvent: { layout } }: LayoutChangeEvent) => setSize(layout);
 
   const slots = [...Array(MAX_GRIDLINES).keys()];
@@ -193,13 +190,6 @@ const SkiaChart = ({
               <Line p1={thresholdP1} p2={thresholdP2} color={threshold.color} strokeWidth={1}>
                 <DashPathEffect intervals={[6, 4]} />
               </Line>
-              <SkiaText
-                x={thresholdLabelX}
-                y={thresholdLabelY}
-                text={threshold.label}
-                font={font}
-                color={threshold.color}
-              />
             </>
           )}
           <Group clip={clip}>{children}</Group>
