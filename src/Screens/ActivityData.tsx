@@ -468,14 +468,13 @@ const ActivityData = ({ navigation, route }: ActivityDataProps) => {
   );
 
   const toggleSelection = (uuids: string[]) => {
-    // If no `uuids` are selected, select all of them
-    // Otherwise, deselect all of them
+    // If all `uuids` are selected, deselect them; otherwise select the rest of them
     setSelectedPointUuids((selectedPointUuids: string[]): string[] => {
-      const selectedUuids = uuids.filter((uuid) => selectedPointUuids.includes(uuid));
-      if (selectedUuids.length === 0) {
-        return [...selectedPointUuids, ...uuids];
-      } else {
+      const unselected = uuids.filter((uuid) => !selectedPointUuids.includes(uuid));
+      if (unselected.length === 0) {
         return selectedPointUuids.filter((u) => !uuids.includes(u));
+      } else {
+        return [...selectedPointUuids, ...unselected];
       }
     });
   };
