@@ -746,11 +746,11 @@ const BleScaleInputInner: React.FC<BleScaleInputInnerProps> = ({
     <View style={styles.measurementRow}>
       <View style={styles.measurementColumn}>
         <Text style={styles.measurementLabel}>Time</Text>
-        <CenteredAnimatedText longestText="0:00:00" text={totalTime} font={largeFont} color={theme.primary} />
+        <CenteredAnimatedText longestText="0:00:00" text={totalTime} font={largeFont} color={theme.onSurface} />
       </View>
       <View style={styles.measurementColumn}>
         <Text style={styles.measurementLabel}>Weight</Text>
-        <CenteredAnimatedText longestText="000.00 kg" text={currentWeight} font={largeFont} color={theme.secondary} />
+        <CenteredAnimatedText longestText="000.00 kg" text={currentWeight} font={largeFont} color={theme.primary} />
       </View>
       <View style={styles.measurementColumn}>
         <Text style={styles.measurementLabel}>{pulling ? "Pull" : "Rest"}</Text>
@@ -758,7 +758,7 @@ const BleScaleInputInner: React.FC<BleScaleInputInnerProps> = ({
           longestText="00:00"
           text={restTime}
           font={largeFont}
-          color={pulling ? theme.secondary : theme.primary}
+          color={pulling ? theme.primary : theme.onSurface}
         />
       </View>
     </View>
