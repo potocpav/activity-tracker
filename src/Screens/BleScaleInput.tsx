@@ -304,6 +304,14 @@ const BleScaleInputInner: React.FC<BleScaleInputInnerProps> = ({
   const thresholdWeight = 0.6; // % of peak maximum
 
   const tx = useSharedValue(0);
+  // The scale's top: room above the highest weight shown, and above the threshold line so
+  // that it stays in view
+  const threshold = isNaN(minPullWeight) ? 0 : minPullWeight;
+  const scaleTarget = (maxWeight: number) => {
+    "worklet";
+    return Math.max(threshold * 1.25, maxWeight * 1.1, 0.1);
+  };
+  const yMax = useSharedValue(scaleTarget(0));
   const viewport = useSharedValue<Viewport>({ left: 0, right: 0, top: 0, bottom: 0 });
 
   const pullIndicators = useDerivedValue(() => {
@@ -451,10 +459,17 @@ const BleScaleInputInner: React.FC<BleScaleInputInnerProps> = ({
   };
 
   // Workout times are wall-clock times, which stay right across app restarts
-  useFrameCallback(() => {
+  useFrameCallback((frame) => {
     if (workoutState?.state === "playing") {
       tx.set(Date.now() / 1000 - workoutState.t0);
     }
+    // The scale eases to its target: up quickly, so a pull stays on the graph, and down
+    // slowly, so it doesn't jump back as soon as the pull scrolls out
+    const target = scaleTarget(scaleInput.value.max);
+    const current = yMax.value;
+    const dt = (frame.timeSincePreviousFrame ?? 16) / 1000;
+    const easing = target > current ? 0.08 : 0.5;
+    yMax.set(current + (target - current) * Math.min(1, dt / easing));
   });
 
   const newWorkout = (): BleScaleWorkoutState => ({
@@ -540,7 +555,7 @@ const BleScaleInputInner: React.FC<BleScaleInputInnerProps> = ({
   const view = useDerivedValue(() => {
     return {
       x: { min: tx.value - GRAPH_SECONDS, max: tx.value },
-      y: { min: 0, max: Math.max(minPullWeight, scaleInput.value.max * 1.1) },
+      y: { min: 0, max: yMax.value },
     };
   });
 
@@ -742,7 +757,24 @@ const BleScaleInputInner: React.FC<BleScaleInputInnerProps> = ({
 
       {layout !== "compact" && (
         <View style={{ flex: 1, marginRight: 8 }}>
-          <SkiaChart gridLineColor={theme.outline} view={view} viewportShared={viewport}>
+          <SkiaChart
+            view={view}
+            viewportShared={viewport}
+            gridColor={withAlpha(theme.outline, 0.25)}
+            baselineColor={theme.outline}
+            labelColor={theme.onSurfaceVariant}
+            unit={weightUnit.unit}
+            threshold={
+              threshold > 0
+                ? {
+                    value: threshold,
+                    label: `min ${threshold} ${weightUnit.unit}`,
+                    color: withAlpha(theme.onSurfaceVariant, 0.7),
+                  }
+                : undefined
+            }
+            timeLabels={[`−${GRAPH_SECONDS} s`, `−${GRAPH_SECONDS / 2} s`, "now"]}
+          >
             <Path path={pastPullBands} color={withAlpha(theme.secondary, 0.1)} />
             <Path path={activePullBand} color={activeBandColor} />
             <Path path={areaPath}>

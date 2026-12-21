@@ -1,4 +1,4 @@
-import React, { ComponentRef, Fragment, useRef, useState, useEffect } from "react";
+import React, { useState, useEffect } from "react";
 import { View, Platform, useWindowDimensions, LayoutChangeEvent, LayoutRectangle } from "react-native";
 import {
   Canvas,
@@ -6,16 +6,12 @@ import {
   Text as SkiaText,
   vec,
   Line,
-  Skia,
-  Path,
   rect,
   Group,
   SkFont,
+  DashPathEffect,
 } from "@shopify/react-native-skia";
-import { SubUnit } from "../../Model/StoreTypes";
-import { renderShortFormValue } from "../../Model/Unit";
 import { useAnimatedReaction, useDerivedValue, useSharedValue, SharedValue } from "react-native-reanimated";
-import { cmpMajorTicks } from "./Common";
 
 const fontFamily = Platform.select({ default: "sans-serif" });
 
@@ -41,198 +37,193 @@ export const yToCanvas = (view: Rect, viewport: Viewport, y: number) => {
   return viewport.bottom - ((y - view.y.min) * (viewport.bottom - viewport.top)) / (view.y.max - view.y.min);
 };
 
-type SkiaChartData = {
-  gridLineColor: string;
-  view: SharedValue<Rect>;
-  viewportShared: SharedValue<Viewport>;
-  children?: React.ReactNode;
+// Gridline slots: one component each, shown or hidden as the steps need
+const MAX_GRIDLINES = 8;
+
+/**
+ * Round steps for about `count` gridlines from 0 to `max`: 1, 2 or 5 times a power of
+ * ten, so that 0.8 kg gets 0.2 steps and 90 kg gets 20 steps alike
+ */
+export const niceSteps = (max: number, count: number): number[] => {
+  "worklet";
+  if (!(max > 0)) return [0];
+  const raw = max / count;
+  const power = Math.pow(10, Math.floor(Math.log10(raw)));
+  const fraction = raw / power;
+  const step = (fraction < 1.5 ? 1 : fraction < 3.5 ? 2 : fraction < 7.5 ? 5 : 10) * power;
+  const steps: number[] = [];
+  for (let i = 0; i * step <= max * (1 + 1e-9) && i < MAX_GRIDLINES; i++) steps.push(i * step);
+  return steps;
+};
+
+/** A gridline's value as text, with as many decimals as its step needs */
+const stepLabel = (value: number, step: number) => {
+  "worklet";
+  const decimals = step >= 1 ? 0 : Math.min(3, Math.ceil(-Math.log10(step) - 1e-9));
+  return value.toFixed(decimals);
 };
 
 type Ticks = { values: number[]; labels: string[] };
 
-type TickProps = {
-  axis: "x" | "y";
+type GridProps = {
   ticks: SharedValue<Ticks>;
   index: number;
   view: SharedValue<Rect>;
   viewport: Viewport;
-  color: string;
-  xLabelPadding: number;
-  yLabelPadding: number;
 };
 
-/** Where tick `index` sits on the canvas, NaN while there is no such tick */
-const useTickPosition = ({ axis, ticks, index, view, viewport }: TickProps) =>
-  useDerivedValue(() => {
-    const value = ticks.value.values[index] ?? NaN;
-    return axis === "x" ? xToCanvas(view.value, viewport, value) : yToCanvas(view.value, viewport, value);
-  });
+const useGridY = ({ ticks, index, view, viewport }: GridProps) =>
+  useDerivedValue(() => yToCanvas(view.value, viewport, ticks.value.values[index] ?? NaN));
 
-/** One grid line. A component per tick, so that each has its own hooks. */
-const TickLine = (props: TickProps & { clip: ReturnType<typeof rect> }) => {
-  const { axis, viewport } = props;
-  const position = useTickPosition(props);
-  const p1 = useDerivedValue(() =>
-    axis === "x" ? vec(position.value, viewport.top) : vec(viewport.left, position.value),
+/** One horizontal gridline; the one at 0 is the solid baseline */
+const GridLine = (props: GridProps & { color: string; baselineColor: string }) => {
+  const { viewport, index } = props;
+  const y = useGridY(props);
+  const p1 = useDerivedValue(() => vec(viewport.left, y.value));
+  const p2 = useDerivedValue(() => vec(viewport.right, y.value));
+  return (
+    <Line p1={p1} p2={p2} color={index === 0 ? props.baselineColor : props.color} strokeWidth={index === 0 ? 1.5 : 1} />
   );
-  const p2 = useDerivedValue(() =>
-    axis === "x" ? vec(position.value, viewport.bottom) : vec(viewport.right, position.value),
-  );
-  return <Line clip={props.clip} p1={p1} p2={p2} color={props.color} strokeWidth={0} opacity={0.5} />;
 };
 
-/** One tick's label */
-const TickLabel = (props: TickProps & { font: SkFont }) => {
-  const { axis, ticks, index, viewport, xLabelPadding, yLabelPadding } = props;
-  const position = useTickPosition(props);
-  const x = useDerivedValue(() => (axis === "x" ? position.value - 5 : viewport.left - 15 - yLabelPadding));
-  const y = useDerivedValue(() => (axis === "x" ? viewport.bottom + xLabelPadding + 7 : position.value + 3));
-  const text = useDerivedValue(() => ticks.value.labels[index] ?? "");
-  return <SkiaText x={x} y={y} color={props.color} font={props.font} text={text} />;
+/** A gridline's value, just inside the plot at its left end, above the line */
+const GridLabel = (props: GridProps & { color: string; font: SkFont }) => {
+  const { viewport, ticks, index } = props;
+  const y = useGridY(props);
+  const labelY = useDerivedValue(() => y.value - 3);
+  const text = useDerivedValue(() => (index === 0 ? "" : (ticks.value.labels[index] ?? "")));
+  return <SkiaText x={viewport.left + 4} y={labelY} text={text} font={props.font} color={props.color} />;
 };
 
-const SkiaChart = ({ gridLineColor, view, viewportShared, children }: SkiaChartData) => {
-  const [hasMeasuredLayoutSize, setHasMeasuredLayoutSize] = useState(false);
+type SkiaChartData = {
+  view: SharedValue<Rect>;
+  viewportShared: SharedValue<Viewport>;
+  // Gridlines, the baseline, and the labels
+  gridColor: string;
+  baselineColor: string;
+  labelColor: string;
+  // Shown once, on the top gridline's label
+  unit: string;
+  // A dashed line at this value, labelled, e.g. the minimum weight of a pull
+  threshold?: { value: number; label: string; color: string };
+  // The time labels under the graph, left to right
+  timeLabels: [string, string, string];
+  children?: React.ReactNode;
+};
+
+/**
+ * A live chart: a baseline at 0, a few faint horizontal gridlines at round steps with
+ * their values inside the plot, an optional threshold line, and time labels below.
+ */
+const SkiaChart = ({
+  view,
+  viewportShared,
+  gridColor,
+  baselineColor,
+  labelColor,
+  unit,
+  threshold,
+  timeLabels,
+  children,
+}: SkiaChartData) => {
   const [size, setSize] = useState<LayoutRectangle | null>(null);
-  const rootRef = useRef<ComponentRef<typeof View>>(null);
   const windowDimensions = useWindowDimensions();
   const font = matchFont({ fontFamily: fontFamily, fontSize: 10 * windowDimensions.fontScale });
 
-  const xLabelPadding = 4;
-  const yLabelPadding = 5;
-  const xNumTicks = 10;
-  const yNumTicks = 10;
-
-  const viewport: Viewport = (() => {
-    const topViewportPadding = 5;
-    const xAxisHeight = font.measureText("0:0").height + xLabelPadding;
-    const viewportHeight = (size?.height ?? 0) - xAxisHeight - topViewportPadding;
-
-    const maxTickLabelWidth = font.measureText("000.0").width;
-    const yAxisWidth = maxTickLabelWidth + yLabelPadding;
-    const viewportWidth = (size?.width ?? 0) - yAxisWidth;
-
-    return {
-      left: yAxisWidth,
-      right: yAxisWidth + viewportWidth,
-      top: topViewportPadding,
-      bottom: topViewportPadding + viewportHeight,
-    };
-  })();
+  const textHeight = font.measureText("0").height;
+  const viewport: Viewport = {
+    left: 0,
+    right: size?.width ?? 0,
+    // Room above for the top gridline's label, below for the time labels
+    top: textHeight + 4,
+    bottom: (size?.height ?? 0) - textHeight - 6,
+  };
 
   useEffect(() => {
     viewportShared.set(viewport);
-  }, [viewport]);
+  }, [viewport.right, viewport.bottom, viewport.top]);
 
-  const viewportClip = rect(
-    viewport.left,
-    viewport.top,
-    viewport.right - viewport.left,
-    viewport.bottom - viewport.top,
-  );
+  const clip = rect(viewport.left, viewport.top, viewport.right - viewport.left, viewport.bottom - viewport.top);
 
-  // Tick values and labels; each tick's line and label follow the view in their own component
-  const xTicks = useSharedValue<Ticks>({ values: [], labels: [] });
-  const yTicks = useSharedValue<Ticks>({ values: [], labels: [] });
-
+  // Gridline values and labels, recomputed as the scale changes
+  const ticks = useSharedValue<Ticks>({ values: [], labels: [] });
   useAnimatedReaction(
-    () => {
-      return {
-        view: view.value,
-      };
-    },
-    (value, oldValue) => {
-      if (Math.floor(value.view.x.max) !== Math.floor(oldValue?.view.x.max ?? NaN)) {
-        const unitX: SubUnit = { type: "time", unit: "seconds" };
-        const xTicks_ = cmpMajorTicks(unitX, value.view.x, xNumTicks);
-        const xTickLabels = xTicks_.map((tick) => renderShortFormValue(tick, unitX));
-        xTicks.set({ values: xTicks_, labels: xTickLabels });
-      }
+    () => view.value.y.max,
+    (max) => {
+      const values = niceSteps(max, 4);
+      const step = values[1] ?? 1;
+      const last = values.length - 1;
+      ticks.set({
+        values,
+        labels: values.map((v, i) => stepLabel(v, step) + (i === last ? ` ${unit}` : "")),
+      });
     },
   );
 
-  useAnimatedReaction(
-    () => {
-      return {
-        view: view.value,
-      };
-    },
-    (value, oldValue) => {
-      if (Math.floor(value.view.y.max) !== Math.floor(oldValue?.view.y.max ?? 0)) {
-        const unitY: SubUnit = { type: "weight", unit: "kg" };
-        const yTicks_ = cmpMajorTicks(unitY, { min: value.view.y.min, max: value.view.y.max + 2 }, yNumTicks);
-        const yTickLabels = yTicks_.map((tick) => renderShortFormValue(tick, unitY));
-        yTicks.set({ values: yTicks_, labels: yTickLabels });
-      }
-    },
-  );
+  const thresholdValue = threshold?.value ?? NaN;
+  const thresholdY = useDerivedValue(() => yToCanvas(view.value, viewportShared.value, thresholdValue));
+  const thresholdP1 = useDerivedValue(() => vec(viewport.left, thresholdY.value));
+  const thresholdP2 = useDerivedValue(() => vec(viewport.right, thresholdY.value));
+  const thresholdLabelY = useDerivedValue(() => thresholdY.value - 3);
+  const thresholdLabelX = threshold === undefined ? 0 : viewport.right - 4 - font.measureText(threshold.label).width;
 
-  const onLayout = React.useCallback(({ nativeEvent: { layout } }: LayoutChangeEvent) => {
-    setHasMeasuredLayoutSize(true);
-    setSize(layout);
-  }, []);
+  const onLayout = ({ nativeEvent: { layout } }: LayoutChangeEvent) => setSize(layout);
 
-  const w = 1;
-  const framePath = Skia.PathBuilder.Make()
-    .moveTo(viewport.left + w / 2, viewport.top + w / 2)
-    .lineTo(viewport.right - w / 2, viewport.top + w / 2)
-    .lineTo(viewport.right - w / 2, viewport.bottom - w / 2)
-    .lineTo(viewport.left + w / 2, viewport.bottom - w / 2)
-    .close()
-    .detach();
-
-  const tickIndices = (n: number) => [...Array(n * 2).keys()];
-  const tickProps = { view, viewport, color: gridLineColor, xLabelPadding, yLabelPadding };
+  const slots = [...Array(MAX_GRIDLINES).keys()];
+  const timeY = (size?.height ?? 0) - 3;
+  const timeWidths = timeLabels.map((label) => font.measureText(label).width);
 
   return (
-    <View key="root" ref={rootRef} style={{ flex: 1, position: "relative", overflow: "hidden" }} onLayout={onLayout}>
-      {hasMeasuredLayoutSize && (
-        <>
-          <Canvas
-            key="grid"
-            style={{
-              position: "absolute",
-              width: size?.width,
-              height: size?.height,
-            }}
-          >
-            <Path
-              key="frame"
-              style="stroke"
-              strokeJoin="round"
-              strokeWidth={w}
-              path={framePath}
-              color={gridLineColor}
+    <View style={{ flex: 1, overflow: "hidden" }} onLayout={onLayout}>
+      {size !== null && (
+        <Canvas style={{ width: size.width, height: size.height }}>
+          {slots.map((index) => (
+            <GridLine
+              key={`line-${index}`}
+              ticks={ticks}
+              index={index}
+              view={view}
+              viewport={viewport}
+              color={gridColor}
+              baselineColor={baselineColor}
             />
-
-            <Group clip={viewportClip}>
-              {tickIndices(xNumTicks).map((index) => (
-                <TickLine key={`x-${index}`} axis="x" ticks={xTicks} index={index} clip={viewportClip} {...tickProps} />
-              ))}
-              {tickIndices(yNumTicks).map((index) => (
-                <TickLine key={`y-${index}`} axis="y" ticks={yTicks} index={index} clip={viewportClip} {...tickProps} />
-              ))}
-            </Group>
-            <Fragment>
-              {tickIndices(xNumTicks).map((index) => (
-                <TickLabel key={`x-${index}-text`} axis="x" ticks={xTicks} index={index} font={font} {...tickProps} />
-              ))}
-              {tickIndices(yNumTicks).map((index) => (
-                <TickLabel key={`y-${index}-text`} axis="y" ticks={yTicks} index={index} font={font} {...tickProps} />
-              ))}
-            </Fragment>
-            <Group clip={viewportClip}>{children}</Group>
-          </Canvas>
-          <View
-            style={{
-              position: "absolute",
-              left: viewport.left,
-              top: viewport.top,
-              width: viewport.right - viewport.left,
-              height: viewport.bottom - viewport.top,
-            }}
-          ></View>
-        </>
+          ))}
+          {threshold !== undefined && (
+            <>
+              <Line p1={thresholdP1} p2={thresholdP2} color={threshold.color} strokeWidth={1}>
+                <DashPathEffect intervals={[6, 4]} />
+              </Line>
+              <SkiaText
+                x={thresholdLabelX}
+                y={thresholdLabelY}
+                text={threshold.label}
+                font={font}
+                color={threshold.color}
+              />
+            </>
+          )}
+          <Group clip={clip}>{children}</Group>
+          {slots.map((index) => (
+            <GridLabel
+              key={`label-${index}`}
+              ticks={ticks}
+              index={index}
+              view={view}
+              viewport={viewport}
+              color={labelColor}
+              font={font}
+            />
+          ))}
+          <SkiaText x={viewport.left} y={timeY} text={timeLabels[0]} font={font} color={labelColor} />
+          <SkiaText
+            x={(viewport.left + viewport.right) / 2 - timeWidths[1] / 2}
+            y={timeY}
+            text={timeLabels[1]}
+            font={font}
+            color={labelColor}
+          />
+          <SkiaText x={viewport.right - timeWidths[2]} y={timeY} text={timeLabels[2]} font={font} color={labelColor} />
+        </Canvas>
       )}
     </View>
   );
