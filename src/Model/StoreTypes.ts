@@ -407,6 +407,7 @@ export type State = {
   sampleBatteryVoltage: any;
   startStreamingData: any;
   updateActivityDataPoint: any;
+  replaceActivityDataPoints: (activityUuid: string, updated: DataPoint[]) => void;
 };
 
 /**

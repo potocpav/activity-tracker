@@ -12,6 +12,7 @@ import {
   startMeasurement as startMeasurementCommand,
 } from "./Ble";
 
+import { replaceDataPoints } from "./MultiEdit";
 import { setDayEndHour } from "./useToday";
 import { Device } from "react-native-ble-plx";
 import { create } from "zustand";
@@ -594,6 +595,16 @@ const useStore = create<State>()(
           }),
         );
         return insertIndex;
+      },
+
+      // Replaces points edited together, matched by uuid; see `replaceDataPoints`
+      replaceActivityDataPoints: (activityUuid: string, updated: DataPoint[]) => {
+        set((state: State) =>
+          mapActivity(state, activityUuid, (activity: ActivityType) => ({
+            ...activity,
+            dataPoints: replaceDataPoints(activity.dataPoints, updated),
+          })),
+        );
       },
 
       deleteActivityDataPoint: (activityUuid: string, dataPointIndex: number) => {
