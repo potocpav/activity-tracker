@@ -30,6 +30,9 @@ const StatView = ({
       <Pressable
         onPress={onPress}
         simultaneousWith={dragGesture}
+        // A long press starts the drag; it mustn't end as a press that opens the stat
+        onLongPress={dragGesture === undefined ? undefined : () => {}}
+        delayLongPress={300}
         style={({ pressed }) => [
           {
             flexDirection: "row",

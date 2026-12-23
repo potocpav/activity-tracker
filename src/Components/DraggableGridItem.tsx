@@ -128,9 +128,15 @@ const DraggableGridItem = ({
 
   const onLayout = (e: LayoutChangeEvent) => {
     const { x: left, y: top, width, height } = e.nativeEvent.layout;
-    const next = [...centers.get()];
-    next[index] = { x: left + width / 2, y: top + height / 2 };
-    centers.set(next);
+    const center = { x: left + width / 2, y: top + height / 2 };
+    // On the UI thread: the items are laid out together, and reading the list here and
+    // writing it back would keep only the last item's center
+    centers.modify((value) => {
+      "worklet";
+      const next = [...value];
+      next[index] = center;
+      return next;
+    });
   };
 
   return (
