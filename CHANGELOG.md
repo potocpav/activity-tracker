@@ -17,6 +17,10 @@
 
 - Duplicate a calendar or graph with the button beside its name, instead of from the rename dialog
 
+#### Bug fixes
+
+- Fix graphs sometimes drawing only their most recent bars, e.g. right after duplicating a graph
+
 ### 4.2.0 (2026-12-23)
 
 #### Major

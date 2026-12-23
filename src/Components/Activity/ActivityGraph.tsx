@@ -34,7 +34,6 @@ import { useAppTheme, useThemePalette, FUTURE_OPACITY } from "../../Model/Theme"
 import FlatListChart, { BarChart, BoxChart, barBoundingBox, ViewDimensions } from "../Chart/FlatListChart";
 import Animated, { FadeInUp, FadeOutUp } from "react-native-reanimated";
 import { renderLongFormValue, isSummable } from "../../Model/Unit";
-import { Canvas, Line, vec } from "@shopify/react-native-skia";
 import { ChevronDownIcon, Button, CopyButton } from "../Element";
 import { useToday } from "../../Model/useToday";
 
@@ -420,16 +419,26 @@ const RegressionLine = ({
   const x1 = binStart(binSize, day, 1, weekStart).value;
   const y0 = view.yToPx(regression.intercept + regression.slope * x0);
   const y1 = view.yToPx(regression.intercept + regression.slope * x1);
+  // The line runs from the previous bin's middle (y0) to the next one's (y1); this cell
+  // shows its middle half, as a thin view turned to the line's slope. A plain view, as
+  // separate Skia canvases, one per cell, did not always draw
+  const dy = (y1 - y0) / 2;
+  const length = Math.hypot(view.width, dy);
   return (
-    <Canvas style={{ position: "absolute", ...view }}>
-      <Line
-        p1={vec(-view.width / 2, y0)}
-        p2={vec((view.width * 3) / 2, y1)}
-        color={theme.outline}
-        strokeWidth={2}
-        strokeCap="round"
+    <View style={{ position: "absolute", ...view, overflow: "hidden" }}>
+      <View
+        style={{
+          position: "absolute",
+          left: (view.width - length) / 2,
+          top: (y0 + y1) / 2 - 1,
+          width: length,
+          height: 2,
+          borderRadius: 1,
+          backgroundColor: theme.outline,
+          transform: [{ rotate: `${Math.atan2(dy, view.width)}rad` }],
+        }}
       />
-    </Canvas>
+    </View>
   );
 };
 

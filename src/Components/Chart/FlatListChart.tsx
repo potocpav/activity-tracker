@@ -1,6 +1,6 @@
 import React, { ComponentRef, Fragment, useRef, useState } from "react";
 import { View, Text, Platform, useWindowDimensions, FlatList, LayoutChangeEvent, LayoutRectangle } from "react-native";
-import { Canvas, matchFont, RoundedRect, Text as SkiaText, vec, Line } from "@shopify/react-native-skia";
+import { Canvas, matchFont, Text as SkiaText, vec, Line } from "@shopify/react-native-skia";
 import { SubUnit } from "../../Model/StoreTypes";
 import { renderShortFormValue } from "../../Model/Unit";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
@@ -277,6 +277,17 @@ const FlatListChart = ({
   );
 };
 
+// A rounded rectangle from y0 to y1 (in either order), as a plain view: the chart has a cell
+// per bin, and plain views draw reliably however many cells are created at once, which
+// separate Skia canvases, one per cell, did not
+const rect = (x: number, y0: number, y1: number, width: number) => ({
+  position: "absolute" as const,
+  left: x,
+  top: Math.min(y0, y1),
+  width,
+  height: Math.abs(y1 - y0),
+});
+
 export const BarChart = ({
   view,
   value,
@@ -298,66 +309,52 @@ export const BarChart = ({
   // The total's color, when the bar's own color doesn't stand for it
   labelColor?: string;
 }) => {
-  let barWidth = view.width * 0.6;
-  let belowZero = value !== null && value < 0;
-  let labelOffset = belowZero ? 0 : 13 * fontScale;
-  const radius = vec(barWidth / 3, barWidth / 3);
-  const square = vec(0, 0);
+  if (value === null) {
+    return null;
+  }
+  const barWidth = view.width * 0.6;
+  const belowZero = value < 0;
+  const labelOffset = belowZero ? 0 : 13 * fontScale;
+  const radius = barWidth / 3;
+  const zeroPx = view.yToPx(0);
+  const valuePx = view.yToPx(value);
+  const bar = rect((view.width - barWidth) / 2, zeroPx, valuePx, barWidth);
+  const parts = segments !== undefined && segments.length > 0 ? segments : null;
+
+  // Each part from where the last ended, placed within the bar, which rounds the outer end
+  let from = 0;
+  const partViews = parts?.map((segment, i) => {
+    const to = from + segment.share * value;
+    const part = rect(0, view.yToPx(from) - bar.top, view.yToPx(to) - bar.top, barWidth);
+    from = to;
+    return <View key={i} style={[part, { backgroundColor: segment.color }]} />;
+  });
 
   return (
-    value !== null && (
-      <Fragment key="data view">
-        <View key="value text" style={{ top: view.yToPx(value) - labelOffset, alignItems: "center", opacity }}>
-          <Text style={{ fontSize: 9, color: labelColor }} numberOfLines={1} adjustsFontSizeToFit>
-            {renderShortFormValue(value, unit)}
-          </Text>
-        </View>
-        <Canvas key="bar" style={{ position: "absolute", ...view, opacity }}>
-          <RoundedRect
-            rect={{
-              rect: {
-                x: (view.width - barWidth) / 2,
-                y: view.yToPx(0),
-                width: barWidth,
-                height: view.yToPx(value) - view.yToPx(0),
-              },
-              topLeft: belowZero ? vec(0, 0) : vec(barWidth / 3, barWidth / 3),
-              topRight: belowZero ? vec(0, 0) : vec(barWidth / 3, barWidth / 3),
-              bottomRight: belowZero ? vec(barWidth / 3, barWidth / 3) : vec(0, 0),
-              bottomLeft: belowZero ? vec(barWidth / 3, barWidth / 3) : vec(0, 0),
-            }}
-            color={segments === undefined || segments.length === 0 ? color : "transparent"}
-          />
-          {value !== null &&
-            segments !== undefined &&
-            segments.length > 0 &&
-            (() => {
-              // Each part from where the last ended; only the outermost keeps the rounded end
-              let from = 0;
-              return segments.map((segment, i) => {
-                const to = from + segment.share * value;
-                const top = Math.min(view.yToPx(from), view.yToPx(to));
-                const height = Math.abs(view.yToPx(to) - view.yToPx(from));
-                const outer = i === segments.length - 1;
-                from = to;
-                return (
-                  <RoundedRect
-                    key={i}
-                    rect={{
-                      rect: { x: (view.width - barWidth) / 2, y: top, width: barWidth, height },
-                      topLeft: outer && !belowZero ? radius : square,
-                      topRight: outer && !belowZero ? radius : square,
-                      bottomRight: outer && belowZero ? radius : square,
-                      bottomLeft: outer && belowZero ? radius : square,
-                    }}
-                    color={segment.color}
-                  />
-                );
-              });
-            })()}
-        </Canvas>
-      </Fragment>
-    )
+    <Fragment key="data view">
+      <View key="value text" style={{ top: valuePx - labelOffset, alignItems: "center", opacity }}>
+        <Text style={{ fontSize: 9, color: labelColor }} numberOfLines={1} adjustsFontSizeToFit>
+          {renderShortFormValue(value, unit)}
+        </Text>
+      </View>
+      <View
+        key="bar"
+        style={[
+          bar,
+          {
+            opacity,
+            overflow: "hidden",
+            backgroundColor: parts === null ? color : "transparent",
+            borderTopLeftRadius: belowZero ? 0 : radius,
+            borderTopRightRadius: belowZero ? 0 : radius,
+            borderBottomLeftRadius: belowZero ? radius : 0,
+            borderBottomRightRadius: belowZero ? radius : 0,
+          },
+        ]}
+      >
+        {partViews}
+      </View>
+    </Fragment>
   );
 };
 
@@ -374,13 +371,13 @@ export const BoxChart = ({
   surfaceColor: string;
   opacity?: number;
 }) => {
-  let barWidth = view.width * 0.5;
-  let xmid = view.width / 2;
+  const barWidth = view.width * 0.5;
+  const xmid = view.width / 2;
 
   if (values.length === 0) {
     return null;
   }
-  let { q0, q1, q2, q3, q4 } = quartiles(values);
+  const { q0, q1, q2, q3, q4 } = quartiles(values);
   const w = barWidth / 2;
   const ws = w * 0.4;
   const wcircle = w * 0.5;
@@ -392,20 +389,18 @@ export const BoxChart = ({
   const q4px = view.yToPx(q4);
 
   return (
-    // Fading the canvas rather than the shapes keeps the median dot punched out of the
-    // box instead of blending with it
-    <Canvas key="bar" style={{ position: "absolute", ...view, opacity }}>
-      <RoundedRect x={xmid - w} y={q1px} width={2 * w} height={q3px - q1px} color={color} r={w} />
-      <RoundedRect x={xmid - ws} y={q0px} width={2 * ws} height={q4px - q0px} color={color} r={ws} />
-      <RoundedRect
-        x={xmid - wcircle}
-        y={q2px - wcircle}
-        width={2 * wcircle}
-        height={2 * wcircle}
-        color={surfaceColor}
-        r={wcircle}
+    // Fading the group as one layer, rather than each shape, keeps the median dot punched
+    // out of the box instead of blending with it
+    <View key="bar" style={{ position: "absolute", ...view, opacity }} needsOffscreenAlphaCompositing={opacity < 1}>
+      <View style={[rect(xmid - w, q1px, q3px, 2 * w), { backgroundColor: color, borderRadius: w }]} />
+      <View style={[rect(xmid - ws, q0px, q4px, 2 * ws), { backgroundColor: color, borderRadius: ws }]} />
+      <View
+        style={[
+          rect(xmid - wcircle, q2px - wcircle, q2px + wcircle, 2 * wcircle),
+          { backgroundColor: surfaceColor, borderRadius: wcircle },
+        ]}
       />
-    </Canvas>
+    </View>
   );
 };
 

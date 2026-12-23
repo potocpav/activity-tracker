@@ -30,9 +30,7 @@ const hintInfo = (hint: HintType) => {
       };
     case "rename_calendar":
       return {
-        text: [
-          "You can rename or delete a calendar by tapping its name, and duplicate it with the button on the right.",
-        ],
+        text: ["You can rename or delete a calendar by tapping its name."],
         arrowPos: 0.0,
       };
     case "quick_check_daily_activity":
