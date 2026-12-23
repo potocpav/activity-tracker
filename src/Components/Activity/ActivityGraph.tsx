@@ -370,8 +370,11 @@ const SelectionBox = ({
         right: 0,
         bottom: 4,
         borderRadius: 12,
-        borderWidth: 1,
+        // Set off from what it covers by a shadow; in black, where a shadow doesn't show,
+        // by an outline
+        borderWidth: theme.black ? 1 : 0,
         borderColor: theme.outlineVariant,
+        elevation: theme.black ? 0 : 4,
         // Opaque: it covers what is above the graph
         backgroundColor: theme.black ? theme.elevation2 : theme.elevation3,
         paddingLeft: 12,
