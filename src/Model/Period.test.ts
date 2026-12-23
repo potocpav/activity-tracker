@@ -144,12 +144,18 @@ describe("editing", () => {
       P.stepEnd(abs("month", "2026-06-01", "2026-07-01"), "to", -2, "monday"),
       abs("month", "2026-05-01", "2026-05-01"),
     );
-    assert.deepEqual(P.stepEnd(abs("month", "2026-12-01"), "to", 1, "monday"), abs("month", "2026-12-01", "2027-01-01"));
+    assert.deepEqual(
+      P.stepEnd(abs("month", "2026-12-01"), "to", 1, "monday"),
+      abs("month", "2026-12-01", "2027-01-01"),
+    );
   });
 
   test("stepping both keeps the length", () => {
     assert.deepEqual(P.stepBoth(rel("month", -2, 0), -3, "monday"), rel("month", -5, -3));
-    assert.deepEqual(P.stepBoth(abs("year", "2020-01-01", "2021-01-01"), 2, "monday"), abs("year", "2022-01-01", "2023-01-01"));
+    assert.deepEqual(
+      P.stepBoth(abs("year", "2020-01-01", "2021-01-01"), 2, "monday"),
+      abs("year", "2022-01-01", "2023-01-01"),
+    );
   });
 
   test("relative and absolute convert both ways", () => {
@@ -174,7 +180,10 @@ describe("editing", () => {
   });
 
   test("setting an end from a picked day", () => {
-    assert.deepEqual(P.setEndDay(abs("week", "2026-01-05"), "from", d("2026-03-04"), "monday"), abs("week", "2026-03-02"));
+    assert.deepEqual(
+      P.setEndDay(abs("week", "2026-01-05"), "from", d("2026-03-04"), "monday"),
+      abs("week", "2026-03-02"),
+    );
     assert.deepEqual(
       P.setEndDay(abs("month", "2026-01-01", "2026-03-01"), "to", d("2026-02-14"), "monday"),
       abs("month", "2026-01-01", "2026-02-01"),
@@ -182,7 +191,10 @@ describe("editing", () => {
   });
 
   test("an absolute period over picked days", () => {
-    assert.deepEqual(P.absolutePeriod("month", d("2026-06-14"), d("2026-07-31"), "monday"), abs("month", "2026-06-01", "2026-07-01"));
+    assert.deepEqual(
+      P.absolutePeriod("month", d("2026-06-14"), d("2026-07-31"), "monday"),
+      abs("month", "2026-06-01", "2026-07-01"),
+    );
     assert.deepEqual(P.absolutePeriod("day", d("2026-06-14"), d("2026-06-14"), "monday"), abs("day", "2026-06-14"));
   });
 

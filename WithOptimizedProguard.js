@@ -1,4 +1,4 @@
-const { withAppBuildGradle } = require('@expo/config-plugins');
+const { withAppBuildGradle } = require("@expo/config-plugins");
 
 // Expo's template uses proguard-android.txt, which contains -dontoptimize.
 // Switch to the -optimize variant so R8 actually optimizes the DEX code.

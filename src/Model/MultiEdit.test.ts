@@ -13,7 +13,13 @@ const multiple: Unit = {
   ],
 };
 const groups: TagGroup[] = [
-  { uuid: "style", tags: [{ uuid: "1", name: "OS", color: 0 }, { uuid: "2", name: "RP", color: 1 }] },
+  {
+    uuid: "style",
+    tags: [
+      { uuid: "1", name: "OS", color: 0 },
+      { uuid: "2", name: "RP", color: 1 },
+    ],
+  },
   { uuid: "place", tags: [{ uuid: "3", name: "Indoor", color: 2 }] },
 ];
 const p = (uuid: string, date: string, extra: Partial<DataPoint> = {}): DataPoint => ({ uuid, date, ...extra });
@@ -52,7 +58,10 @@ describe("editDataPoints", () => {
     const sets = [p("a", "2026-12-01", { value: { Load: 20, Reps: 5 } }), p("b", "2026-12-01", { value: { Reps: 8 } })];
     assert.deepEqual(
       M.editDataPoints(sets, { values: { Load: 25 } }, multiple, groups).map((x) => x.value),
-      [{ Load: 25, Reps: 5 }, { Load: 25, Reps: 8 }],
+      [
+        { Load: 25, Reps: 5 },
+        { Load: 25, Reps: 8 },
+      ],
     );
     assert.deepEqual(
       M.editDataPoints(sets, { values: { Reps: null } }, multiple, groups).map((x) => x.value),
@@ -92,14 +101,23 @@ describe("replaceDataPoints", () => {
 
   test("keeps the place of points that keep their date", () => {
     const result = M.replaceDataPoints(list, [p("b", "2026-12-02", { note: "n" })]);
-    assert.deepEqual(result.map((x) => x.uuid), ["a", "b", "c", "d"]);
+    assert.deepEqual(
+      result.map((x) => x.uuid),
+      ["a", "b", "c", "d"],
+    );
     assert.equal(result[1].note, "n");
   });
 
   test("moves points to the end of their new day, in order", () => {
     const result = M.replaceDataPoints(list, [p("a", "2026-12-02"), p("d", "2026-12-02")]);
-    assert.deepEqual(result.map((x) => x.uuid), ["b", "c", "a", "d"]);
+    assert.deepEqual(
+      result.map((x) => x.uuid),
+      ["b", "c", "a", "d"],
+    );
     const later = M.replaceDataPoints(list, [p("a", "2026-12-09"), p("b", "2026-12-03")]);
-    assert.deepEqual(later.map((x) => x.uuid), ["c", "b", "d", "a"]);
+    assert.deepEqual(
+      later.map((x) => x.uuid),
+      ["c", "b", "d", "a"],
+    );
   });
 });

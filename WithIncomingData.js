@@ -1,4 +1,4 @@
-const { withAndroidManifest, withMainActivity } = require('@expo/config-plugins');
+const { withAndroidManifest, withMainActivity } = require("@expo/config-plugins");
 
 /**
  * Lets other apps hand data to Activities: opening a .json file ("Open with"), and sharing
@@ -8,23 +8,23 @@ const { withAndroidManifest, withMainActivity } = require('@expo/config-plugins'
  */
 
 // Shared files: some apps label .json files as octet-stream
-const SEND_TYPES = ['application/json', 'application/octet-stream', 'text/plain'];
+const SEND_TYPES = ["application/json", "application/octet-stream", "text/plain"];
 
 const intentFilters = () => [
   {
-    action: [{ $: { 'android:name': 'android.intent.action.VIEW' } }],
-    category: [{ $: { 'android:name': 'android.intent.category.DEFAULT' } }],
+    action: [{ $: { "android:name": "android.intent.action.VIEW" } }],
+    category: [{ $: { "android:name": "android.intent.category.DEFAULT" } }],
     data: [
-      { $: { 'android:scheme': 'content' } },
-      { $: { 'android:scheme': 'file' } },
+      { $: { "android:scheme": "content" } },
+      { $: { "android:scheme": "file" } },
       // Only JSON: octet-stream would list the app for every file of unknown type
-      { $: { 'android:mimeType': 'application/json' } },
+      { $: { "android:mimeType": "application/json" } },
     ],
   },
   {
-    action: [{ $: { 'android:name': 'android.intent.action.SEND' } }],
-    category: [{ $: { 'android:name': 'android.intent.category.DEFAULT' } }],
-    data: SEND_TYPES.map((type) => ({ $: { 'android:mimeType': type } })),
+    action: [{ $: { "android:name": "android.intent.action.SEND" } }],
+    category: [{ $: { "android:name": "android.intent.category.DEFAULT" } }],
+    data: SEND_TYPES.map((type) => ({ $: { "android:mimeType": type } })),
   },
 ];
 
@@ -54,20 +54,20 @@ const KOTLIN_HELPER = `
 const withIncomingData = (config) => {
   config = withAndroidManifest(config, (config) => {
     const app = config.modResults.manifest.application[0];
-    const main = app.activity.find((activity) => activity.$['android:name'] === '.MainActivity');
-    main['intent-filter'] = [...(main['intent-filter'] ?? []), ...intentFilters()];
+    const main = app.activity.find((activity) => activity.$["android:name"] === ".MainActivity");
+    main["intent-filter"] = [...(main["intent-filter"] ?? []), ...intentFilters()];
     return config;
   });
 
   config = withMainActivity(config, (config) => {
     let contents = config.modResults.contents;
-    if (contents.includes('viewSharedData')) return config;
-    if (contents.includes('override fun onNewIntent')) {
-      throw new Error('WithIncomingData: MainActivity already overrides onNewIntent');
+    if (contents.includes("viewSharedData")) return config;
+    if (contents.includes("override fun onNewIntent")) {
+      throw new Error("WithIncomingData: MainActivity already overrides onNewIntent");
     }
     const onCreate = /override fun onCreate\(savedInstanceState: Bundle\?\) \{\n/;
     if (!onCreate.test(contents)) {
-      throw new Error('WithIncomingData: MainActivity.onCreate not found');
+      throw new Error("WithIncomingData: MainActivity.onCreate not found");
     }
     contents = contents.replace(onCreate, (match) => `${match}    viewSharedData(intent)\n`);
     contents = contents.replace(/\n}\s*$/, `\n${KOTLIN_HELPER}}\n`);

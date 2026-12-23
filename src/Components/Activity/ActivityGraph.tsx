@@ -344,7 +344,11 @@ const StatBox = ({
           )}
           {onShowPoints !== null && (
             <View style={{ flexDirection: "row", justifyContent: "flex-end" }}>
-              <Pressable onPress={onShowPoints} accessibilityRole="button" style={{ paddingVertical: 4, paddingLeft: 12 }}>
+              <Pressable
+                onPress={onShowPoints}
+                accessibilityRole="button"
+                style={{ paddingVertical: 4, paddingLeft: 12 }}
+              >
                 <Text style={{ color: theme.primary, fontWeight: "500" }}>Show points</Text>
               </Pressable>
             </View>

@@ -556,13 +556,17 @@ const ActivityData = ({ navigation, route }: ActivityDataProps) => {
             <DeleteIcon color={theme.onHeader} />
           </Button>
         )}
-        <Button onPress={() => navigation.navigate("EditFilter", {
+        <Button
+          onPress={() =>
+            navigation.navigate("EditFilter", {
               activityUuid,
               target: {
                 type: "data",
                 temporary: temporaryFilter === undefined ? undefined : { filter: temporaryFilter, routeKey: route.key },
               },
-            })}>
+            })
+          }
+        >
           <MaterialCommunityIcons
             name={filterActive ? "filter" : "filter-outline"}
             size={24}

@@ -132,13 +132,7 @@ const EditFilter = ({ navigation, route }: { navigation: any; route: any }) => {
       </SafeAreaView>
       <ScrollView keyboardShouldPersistTaps="handled" style={{ flex: 1 }}>
         <SafeAreaView edges={["left", "right", "bottom"]} style={{ gap: 10, paddingHorizontal: 10, paddingBottom: 10 }}>
-          <FilterEditor
-            activity={activity}
-            value={input}
-            onChange={setInput}
-            showSort={isData}
-            showPeriod={isData}
-          />
+          <FilterEditor activity={activity} value={input} onChange={setInput} showSort={isData} showPeriod={isData} />
         </SafeAreaView>
       </ScrollView>
     </KeyboardAvoidingView>

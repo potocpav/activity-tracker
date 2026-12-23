@@ -168,7 +168,10 @@ describe("reopening a draft", () => {
   });
 
   test("described for the activity screen", () => {
-    assert.equal(describeDraft(draft("k", "a", 0, { tags: ["OS", "Flash"] })), "New point · Sun, 20 Dec 2026 · OS, Flash");
+    assert.equal(
+      describeDraft(draft("k", "a", 0, { tags: ["OS", "Flash"] })),
+      "New point · Sun, 20 Dec 2026 · OS, Flash",
+    );
     const target = draftTarget({ type: "edit", uuids: points.map((p) => p.uuid) });
     assert.equal(describeDraft(draft("k", "a", 0, { target, day: null })), "Edit of 2 points");
   });

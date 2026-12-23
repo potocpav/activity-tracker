@@ -2,14 +2,13 @@
 
 <h1 align="center">Activity Tracker</h1>
 
-<!-- 
+<!--
 <p align="center">
 <a href="https://play.google.com/store/apps/details?id=com.pavelpotocek.activitytracker"><img src="https://play.google.com/intl/en_us/badges/images/generic/en-play-badge.png" alt="Get it on Google Play" height="80"></a>
 </p>
 -->
 
-> This app is currently in the internal testing phase on [Google Play](https://play.google.com/store/apps/details?id=com.pavelpotocek.activitytracker). To request an invitation to  download & test it, contact me at pavel.potocek@gmail.com. Alternatively, download an APK release from the [releases page](https://github.com/potocpav/activity-tracker/releases).
-
+> This app is currently in the internal testing phase on [Google Play](https://play.google.com/store/apps/details?id=com.pavelpotocek.activitytracker). To request an invitation to download & test it, contact me at pavel.potocek@gmail.com. Alternatively, download an APK release from the [releases page](https://github.com/potocpav/activity-tracker/releases).
 
 <!-- This description is formatted with HTML to be copy-pasteable into Google Play description -->
 
@@ -45,7 +44,7 @@ Track your performance metrics and their progress over time. With custom statist
 
 ## Tindeq Progressor
 
-Activity Tracker can record data from Tindeq Progressor. See the [FAQ for a quick guide](https://potocpav.github.io/activity-tracker/faq#q2). 
+Activity Tracker can record data from Tindeq Progressor. See the [FAQ for a quick guide](https://potocpav.github.io/activity-tracker/faq#q2).
 
 **Features:**
 

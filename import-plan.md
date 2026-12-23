@@ -5,6 +5,7 @@ Exports already write the normalised shape plus tombstones, versioned by the sto
 Mockup: https://claude.ai/artifact/4i2kJ93GfaaM67uTPT1gtM
 
 ## What counts as a change from the backup
+
 - `+` added: in the backup, not on this device, and not deleted on this device.
 - `−` removed: deleted in the backup (tombstone), still on this device.
 - `~` modified: on both sides, different.
@@ -12,6 +13,7 @@ Mockup: https://claude.ai/artifact/4i2kJ93GfaaM67uTPT1gtM
 - Counts shown as `+4 −2 ~10`, green / red / blue, zeros omitted. Same for tabs, activities, points and tags.
 
 ## Phase 2: comparison and merge logic (pure, unit-tested, no UI)
+
 - First: editing a data point keeps its uuid (today Save gives it a new one, so an edited point would merge back as a duplicate); only new and cloned points get fresh uuids. Unit test for `updateActivityDataPoint`.
 - `Model/ImportCheck.ts`: migrate the backup, then validate into messages with a level each.
 - Errors (import impossible): backup from a newer app version, invalid structure, unreadable dates, a modified activity whose unit changed (not supported yet).
@@ -29,6 +31,7 @@ Mockup: https://claude.ai/artifact/4i2kJ93GfaaM67uTPT1gtM
 - Tests: fixtures for every kind of change and choice; export then import into the same state gives no changes; your real backup compared against itself.
 
 ## Phase 3: import screen
+
 - Settings → Import opens the review screen; nothing changes until Import is tapped.
 - Backup held in memory (module variable), not passed through navigation params.
 - Messages section, collapsed by default, hidden when empty; its icon is the worst level present; any error disables Import.
@@ -40,4 +43,5 @@ Mockup: https://claude.ai/artifact/4i2kJ93GfaaM67uTPT1gtM
 - Summary toast after import.
 
 ## Open questions
+
 - A unit change blocks the whole import as an error; alternatively it could only disable that one activity's checkbox. Block, as specified?

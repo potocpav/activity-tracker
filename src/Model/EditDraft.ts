@@ -96,7 +96,11 @@ export const reopenInputData = (draft: EditDraft, dataPoints: DataPoint[]): Inpu
     const uuids = new Set(draft.target.uuids);
     const remaining = dataPoints.filter((dp) => uuids.has(dp.uuid));
     if (remaining.length > 0) {
-      return { type: "edit", uuids: remaining.map((dp) => dp.uuid), ...(draft.edited !== undefined ? { multi: true } : {}) };
+      return {
+        type: "edit",
+        uuids: remaining.map((dp) => dp.uuid),
+        ...(draft.edited !== undefined ? { multi: true } : {}),
+      };
     }
     return { type: "new", dataPoint: { date: draft.day ?? undefined, tags: draft.tags } };
   }

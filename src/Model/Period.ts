@@ -185,7 +185,9 @@ const unitRangeLabel = (from: D.Period, to: D.Period): string => {
         ? `${FULL_MONTHS[((from.value % 12) + 12) % 12]} – ${unitLabel(to)}`
         : `${unitLabel(from)} – ${unitLabel(to)}`;
     case "quarter":
-      return sameYear ? `Q${(((from.value % 4) + 4) % 4) + 1} – ${unitLabel(to)}` : `${unitLabel(from)} – ${unitLabel(to)}`;
+      return sameYear
+        ? `Q${(((from.value % 4) + 4) % 4) + 1} – ${unitLabel(to)}`
+        : `${unitLabel(from)} – ${unitLabel(to)}`;
     case "year":
       return `${from.value} – ${to.value}`;
   }
@@ -241,12 +243,7 @@ export const setEndDay = (period: AbsolutePeriod, end: PeriodEnd, day: D.Day, we
 };
 
 /** An absolute period running over the units holding `from` and `to` */
-export const absolutePeriod = (
-  unit: D.PeriodUnit,
-  from: D.Day,
-  to: D.Day,
-  weekStart: WeekStart,
-): AbsolutePeriod => ({
+export const absolutePeriod = (unit: D.PeriodUnit, from: D.Day, to: D.Day, weekStart: WeekStart): AbsolutePeriod => ({
   type: "absolute",
   unit,
   from: isoOf(D.firstDay(D.periodOf(unit, weekStart, from))),
@@ -279,7 +276,12 @@ export const toRelative = (period: UnitPeriod, today: D.Day, weekStart: WeekStar
   if (period.type === "relative") return period;
   const current = D.periodOf(period.unit, weekStart, today);
   const [from, to] = periodEnds(period, today, weekStart);
-  return { type: "relative", unit: period.unit, from: D.periodsBetween(current, from), to: D.periodsBetween(current, to) };
+  return {
+    type: "relative",
+    unit: period.unit,
+    from: D.periodsBetween(current, from),
+    to: D.periodsBetween(current, to),
+  };
 };
 
 /** The same period in another unit, starting with the unit that holds each end's first day: Month → Week takes the month's first week */

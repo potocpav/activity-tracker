@@ -1,144 +1,136 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" href="favicon.ico" />
+    <link rel="stylesheet" href="https://unpkg.com/simpledotcss/simple.min.css" />
+    <style>
+      img {
+        border: 2px solid #888;
+      }
 
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <link rel="icon" href="favicon.ico">
-  <link rel="stylesheet" href="https://unpkg.com/simpledotcss/simple.min.css">
-  <style>
-    img {
-      border: 2px solid #888;
-    }
+      .screenshot {
+        max-width: 22rem;
+        display: block;
+        margin: 0 auto;
+      }
+    </style>
+    <title>Frequently Asked Questions</title>
+  </head>
 
-    .screenshot {
-      max-width: 22rem;
-      display: block;
-      margin: 0 auto;
-    }
-  </style>
-  <title>Frequently Asked Questions</title>
-</head>
+  <body>
+    <header>
+      <h1>Activity Tracker</h1>
+    </header>
 
-<body>
-  <header>
-    <h1>Activity Tracker</h1>
-  </header>
+    <main>
+      <h2>FAQ</h2>
 
-  <main>
-    <h2>FAQ</h2>
+      <h3 id="q1">What does the box plot show?</h3>
 
-    <h3 id="q1">What does the box plot show?</h3>
+      <p>
+        The box plot is a standard <a href="https://en.wikipedia.org/wiki/Box_plot">box-and-whisher plot</a>, only
+        styled differently. It shows the median, quartiles, minimum and maximum values in a given time bucket. By
+        visualizing value distributions instead of a single value, it allows you to distinguish real patterns from
+        noise.
+      </p>
 
-    <p>
-      The box plot is a standard <a href="https://en.wikipedia.org/wiki/Box_plot">box-and-whisher plot</a>,
-      only styled differently. It shows the median, quartiles, minimum and maximum values in a given time bucket.
-      By visualizing value distributions instead of a single value, it allows you to
-      distinguish real patterns from noise.
-    </p>
+      <p>Here is an example of how the box plot corresponds to the underlying data:</p>
 
-    <p>
-      Here is an example of how the box plot corresponds to the underlying data:
-    </p>
+      <p>
+        <img src="boxplot-explanation.svg" alt="Box chart explanation" />
+      </p>
 
-    <p>
-      <img src="boxplot-explanation.svg" alt="Box chart explanation">
-    </p>
+      <h3 id="q2">How to connect to Tindeq Progressor?</h3>
 
-    <h3 id="q2">How to connect to Tindeq Progressor?</h3>
+      <p>Create an activity. In the activity creation dialog, choose the BLE scale acitivity type:</p>
 
-    <p>
-      Create an activity. In the activity creation dialog, choose the BLE scale acitivity type:
-    </p>
+      <img class="screenshot" src="faq/2-new-activity.png" alt="New activity screenshot" />
 
-    <img class="screenshot" src="faq/2-new-activity.png" alt="New activity screenshot">
+      <p>Customize the activity with name, description and tags, and confirm.</p>
+      <p>Navigate to the recording screen by tapping the Bluetooth icon:</p>
 
-    <p>
-      Customize the activity with name, description and tags, and confirm.
-    </p>
-    <p>  
-      Navigate to the recording screen by tapping the Bluetooth icon:
-    </p>
+      <img class="screenshot" src="faq/3-activity-screen.png" alt="Activity screen screenshot" />
 
-    <img class="screenshot" src="faq/3-activity-screen.png" alt="Activity screen screenshot">
+      <p>Connect, start recording and do reps:</p>
 
-    <p>
-      Connect, start recording and do reps:
-    </p>
+      <img class="screenshot" src="faq/4-recording.png" alt="Record data points screenshot" />
 
-    <img class="screenshot" src="faq/4-recording.png" alt="Record data points screenshot">
+      <h3 id="q3">How to import data from another app?</h3>
 
-    <h3 id="q3">How to import data from another app?</h3>
+      <p>
+        Activity Tracker supports importing data from <a href="https://loophabits.org/">Loop Habit Tracker</a>. You can
+        find the import feature in Settings.
+      </p>
+      <p>
+        Other apps are not supported yet. As a workaround, you can try importing data by hand. This approach requires
+        manual JSON data manipulation, and may not work in all cases.
+      </p>
+      <p>
+        The easiest way is to let an AI chat do the conversion: export an activity, give the chat the file together with
+        the other app's export, and import its answer. See
+        <a href="#q5">How to analyse or edit my data with an AI chat?</a>
+      </p>
 
-    <p>
-      Activity Tracker supports importing data from <a href="https://loophabits.org/">Loop Habit Tracker</a>.
-      You can find the import feature in Settings.
-    </p>
-    <p>
-      Other apps are not supported yet. As a workaround, you can try importing data by hand.
-      This approach requires manual JSON data manipulation, and may not work in all cases.
-    </p>
-    <p>
-      The easiest way is to let an AI chat do the conversion: export an activity, give the chat the
-      file together with the other app's export, and import its answer.
-      See <a href="#q5">How to analyse or edit my data with an AI chat?</a>
-    </p>
+      <h3 id="q4">How to note yes/no/missing activities?</h3>
 
-    <h3 id="q4">How to note yes/no/missing activities?</h3>
+      <p>
+        Activities have only two states: <b>yes</b> (a tick) or <b>no</b> (nothing recorded). If you want to distinguish
+        three states, you can add a "Yes" tag to an activity. Data points with the tag indicate that the activity was
+        done, and without it, it was not done. If there is no data point for a day, the data is considered missing.
+      </p>
 
-    <p>
-      Activities have only two states: <b>yes</b> (a tick) or <b>no</b> (nothing recorded).
-      If you want to distinguish three states, you can add a "Yes" tag to an activity.
-      Data points with the tag indicate that the activity was done, and without it, it was not done.
-      If there is no data point for a day, the data is considered missing.
-    </p>
+      <p>Graphs and calendars can then be set up to only show the data points marked with the "Yes" tag.</p>
 
-    <p>
-      Graphs and calendars can then be set up to only show the data points marked with the "Yes" tag.
-    </p>
+      <h3 id="q5">How to analyse or edit my data with an AI chat?</h3>
 
-    <h3 id="q5">How to analyse or edit my data with an AI chat?</h3>
+      <p>
+        <b>To analyse or plot data</b>, open an activity, tap ⋯ and choose <b>Export CSV</b>. The table has a column for
+        the date, one for each value with its unit in the header, the note, and one per tag group. Spreadsheets and AI
+        chats read it as it is.
+      </p>
+      <p>
+        <b>To edit data</b>, for example to merge two activities, rename tags or convert data from another app, choose
+        <b>Export Data</b> in Settings and pick the activities, or <b>Share JSON</b> in an activity's ⋯ menu. The file
+        starts with a description of its own format, so the chat knows how to edit it. Ask for the whole changed file
+        back.
+      </p>
+      <p><b>To get the result back</b>:</p>
+      <ul>
+        <li>
+          copy the chat's answer and choose <b>Import from Clipboard</b> in Settings (the code block is found in the
+          answer), or
+        </li>
+        <li>share the file to Activities, open it with Activities, or choose <b>Import from File</b>.</li>
+      </ul>
+      <p>
+        Either way, nothing changes until you confirm. The Restore Backup screen shows which activities are new, changed
+        or deleted, lets you choose among them, and lists anything the app fixed in the file (such as unknown fields or
+        tags outside any tag group). Keep <b>Keep extra activities</b> on when the file holds only some of your
+        activities.
+      </p>
+      <p>Tips:</p>
+      <ul>
+        <li>Export only the activities the task needs.</li>
+        <li>Ask the chat to keep the uuids of what it keeps: that is how changes are matched to your data.</li>
+        <li>
+          To merge activities, ask it to move the points into one of them and to list the other in
+          <code>deletedActivities</code>.
+        </li>
+      </ul>
+      <p>
+        <b>Privacy:</b> whatever you give an AI chat leaves your phone and is handled by the chat's provider. If locked
+        activities are hidden, Export Data lists them only after you unlock with the lock at its top.
+      </p>
+      <p>
+        To move all your data to another phone, use <b>Data Backup</b> instead, and <b>Restore from Backup</b> on the
+        new phone.
+      </p>
+    </main>
 
-    <p>
-      <b>To analyse or plot data</b>, open an activity, tap ⋯ and choose <b>Export CSV</b>.
-      The table has a column for the date, one for each value with its unit in the header,
-      the note, and one per tag group. Spreadsheets and AI chats read it as it is.
-    </p>
-    <p>
-      <b>To edit data</b>, for example to merge two activities, rename tags or convert data from another app,
-      choose <b>Export Data</b> in Settings and pick the activities, or <b>Share JSON</b> in an activity's ⋯ menu.
-      The file starts with a description of its own format, so the chat knows how to edit it.
-      Ask for the whole changed file back.
-    </p>
-    <p><b>To get the result back</b>:</p>
-    <ul>
-      <li>copy the chat's answer and choose <b>Import from Clipboard</b> in Settings (the code block is found in the answer), or</li>
-      <li>share the file to Activities, open it with Activities, or choose <b>Import from File</b>.</li>
-    </ul>
-    <p>
-      Either way, nothing changes until you confirm. The Restore Backup screen shows which activities are new,
-      changed or deleted, lets you choose among them, and lists anything the app fixed in the file
-      (such as unknown fields or tags outside any tag group). Keep <b>Keep extra activities</b> on
-      when the file holds only some of your activities.
-    </p>
-    <p>Tips:</p>
-    <ul>
-      <li>Export only the activities the task needs.</li>
-      <li>Ask the chat to keep the uuids of what it keeps: that is how changes are matched to your data.</li>
-      <li>To merge activities, ask it to move the points into one of them and to list the other in <code>deletedActivities</code>.</li>
-    </ul>
-    <p>
-      <b>Privacy:</b> whatever you give an AI chat leaves your phone and is handled by the chat's provider.
-      If locked activities are hidden, Export Data lists them only after you unlock with the lock at its top.
-    </p>
-    <p>
-      To move all your data to another phone, use <b>Data Backup</b> instead, and <b>Restore from Backup</b> on the new phone.
-    </p>
-  </main>
-
-  <footer>
-    <p><a href="https://github.com/potocpav/activity-tracker">Visit us on Github</a></p>
-  </footer>
-</body>
-
+    <footer>
+      <p><a href="https://github.com/potocpav/activity-tracker">Visit us on Github</a></p>
+    </footer>
+  </body>
 </html>
