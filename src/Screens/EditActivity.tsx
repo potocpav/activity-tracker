@@ -111,7 +111,6 @@ const TagRow = ({
             paddingVertical: 5,
             overflow: "hidden",
             borderWidth: 1,
-            borderLeftWidth: 0,
             borderColor: theme.outline,
             borderTopRightRadius: 8,
             borderBottomRightRadius: 8,
