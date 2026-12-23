@@ -11,7 +11,7 @@ const gen = () => {
   let n = 0;
   return () => `gen${++n}`;
 };
-const tab = { uuid: "T", name: "Sport", order: "a0" };
+const tab = { uuid: "T", name: "Sport", layout: "list" as const, order: "a0" };
 const groups = [
   {
     uuid: "g1",
@@ -51,6 +51,17 @@ const activity = (uuid: string, extra: Record<string, unknown> = {}) => ({
 });
 
 describe("checkImport", () => {
+  test("gives a tab without a known layout a list, silently", () => {
+    const { layout, ...old } = tab;
+    const checked = checkImport([old, { ...tab, uuid: "U", layout: "carousel" }], { a: activity("a") }, gen());
+    assert.deepEqual(
+      checked.tabs.map((t) => t.layout),
+      ["list", "list"],
+    );
+    assert.deepEqual(checked.warnings, []);
+    assert.equal(layout, "list");
+  });
+
   test("passes a complete activity through untouched, without warnings", () => {
     const raw = activity("a", { dataPoints: [{ uuid: "p", date: "2026-12-01", value: 3, tags: ["OS", "Indoor"] }] });
     const checked = checkImport([tab], { a: raw }, gen());

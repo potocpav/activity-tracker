@@ -9,7 +9,7 @@ import { ActivityTab, ActivityType } from "../Model/StoreTypes";
 import { Theme, useAppTheme } from "../Model/Theme";
 import { SystemBars } from "../Components/SystemBars";
 import { Button, PlusIconButton } from "../Components/Element";
-import NameDialog from "../Components/NameDialog";
+import TabDialog, { tabLayouts } from "../Components/TabDialog";
 import Inset from "../Components/SafeAreaInset";
 import { authenticate } from "../Model/useAuthenticated";
 
@@ -22,6 +22,7 @@ const EditTabs = ({ navigation }: { navigation: any }) => {
   const activities: Record<string, ActivityType> = useStore((state: any) => state.activities);
   const addTab = useStore((state: any) => state.addTab);
   const setTabName = useStore((state: any) => state.setTabName);
+  const setTabLayout = useStore((state: any) => state.setTabLayout);
   const moveTab = useStore((state: any) => state.moveTab);
   const deleteTab = useStore((state: any) => state.deleteTab);
   const dismissHint = useStore((state: any) => state.dismissHint);
@@ -88,6 +89,14 @@ const EditTabs = ({ navigation }: { navigation: any }) => {
           </Text>
           <Text style={styles.count}>{count === 1 ? "1 activity" : `${count} activities`}</Text>
         </View>
+        {/* The tab's layout, as an indication: the dialog changes it */}
+        <MaterialCommunityIcons
+          name={tabLayouts.find((option) => option.layout === tab.layout)?.icon ?? "view-agenda-outline"}
+          size={20}
+          color={theme.onSurfaceVariant}
+          accessibilityLabel={tab.layout === "tiles" ? "Tiles layout" : "List layout"}
+          style={{ marginRight: tabs.length > 1 ? 0 : 12 }}
+        />
         {tabs.length > 1 && (
           <Button onPress={() => confirmDelete(tab)}>
             <MaterialCommunityIcons name="delete-outline" size={24} color={theme.onSurfaceVariant} />
@@ -101,7 +110,7 @@ const EditTabs = ({ navigation }: { navigation: any }) => {
     <SafeAreaView style={styles.container} edges={["left", "right"]}>
       <SystemBars style={theme.variant == "light" ? "dark" : "light"} />
       <Animated.ScrollView ref={scrollRef}>
-        <Text style={styles.help}>Tap a tab to rename it. Drag the handle to reorder.</Text>
+        <Text style={styles.help}>Tap a tab to rename it or change its layout. Drag the handle to reorder.</Text>
         <Sortable.Grid
           columns={1}
           data={tabs}
@@ -118,16 +127,18 @@ const EditTabs = ({ navigation }: { navigation: any }) => {
         />
         <Inset type="bottom" />
       </Animated.ScrollView>
-      <NameDialog
+      <TabDialog
         visible={dialog !== null}
-        title={dialog?.type === "rename" ? "Rename tab" : "New tab"}
+        title={dialog?.type === "rename" ? "Edit tab" : "New tab"}
         initialName={dialog?.type === "rename" ? dialog.tab.name : ""}
+        initialLayout={dialog?.type === "rename" ? dialog.tab.layout : "list"}
         onDismiss={() => setDialog(null)}
-        onSave={(name) => {
+        onSave={(name, layout) => {
           if (dialog?.type === "rename") {
             setTabName(dialog.tab.uuid, name);
+            setTabLayout(dialog.tab.uuid, layout);
           } else {
-            addTab(name);
+            addTab(name, layout);
             dismissHint("group_tabs");
           }
           setDialog(null);

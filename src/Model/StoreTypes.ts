@@ -345,10 +345,14 @@ export const allHints: HintType[] = [...new Set(hintDependencyChains.flat(Infini
 /** A fractional key: positions sort by plain string comparison (`<`), see `Model/Order`. */
 export type OrderKey = string;
 
+/** How a tab shows its activities: one line each, or tiles in a grid */
+export type TabLayout = "list" | "tiles";
+
 export type ActivityTab = {
   // Identifies the tab across exports, so that exports can be merged
   uuid: string;
   name: string;
+  layout: TabLayout;
   // Position among the tabs: a fractional key, see `Model/Order`
   order: OrderKey;
 };

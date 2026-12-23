@@ -1,7 +1,8 @@
 import React, { useState, useMemo, useEffect } from "react";
 import { Alert, Pressable, StyleSheet, Text, View, useWindowDimensions, ToastAndroid } from "react-native";
 import useStore from "../Model/Store";
-import { ActivityType, dayToISO, Stat, ActivityTab } from "../Model/StoreTypes";
+import { ActivityType, dayToISO, Stat, ActivityTab, TabLayout } from "../Model/StoreTypes";
+import { recentDaysWithPoints } from "../Model/Recent";
 import { byOrder } from "../Model/Order";
 import { dayCmp, findZeroSlice, renderStatValue } from "../Model/Activity";
 import { useAppTheme, useThemePalette, useWideDisplay } from "../Model/Theme";
@@ -35,7 +36,7 @@ import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import Sortable from "react-native-sortables";
 import SettingsButton from "../Components/SettingsButton";
 import Menu from "../Components/Menu";
-import NameDialog from "../Components/NameDialog";
+import TabDialog from "../Components/TabDialog";
 import * as Crypto from "expo-crypto";
 import { useAuthenticated, authenticate, deauthenticate } from "../Model/useAuthenticated";
 
@@ -55,12 +56,14 @@ const ActivityCard = ({
   selectedActivities,
   setSelectedActivities,
   height,
+  layout,
 }: {
   activityUuid: string;
   navigation: any;
   selectedActivities: string[];
   setSelectedActivities: (activities: (activities: string[]) => string[]) => void;
   height: number;
+  layout: TabLayout;
 }) => {
   const activity = useStore((state: any) => state.activities[activityUuid]) as ActivityType | undefined;
   const deleteActivityDataPoint = useStore((state: any) => state.deleteActivityDataPoint);
@@ -103,11 +106,168 @@ const ActivityCard = ({
     });
   };
 
+  const color = palette[activity.color];
+  const firstStat: Stat | undefined = activity.stats[0];
+  const cardStyle = {
+    backgroundColor: theme.black ? theme.background : theme.elevation2,
+    borderRadius: layout === "tiles" ? 12 : 8,
+  };
+  // The 7-day bar's days without points; the black theme's surface variant is black
+  const emptyDay = theme.black ? theme.elevation2 : theme.surfaceVariant;
+  const selectedBorder = isSelected ? { borderWidth: 2, borderColor: color } : null;
+
+  // Adds a point for today, or for yes/no activities toggles today; the same on a list card and a tile
+  const addButton = (addButtonStyle: object) => (
+    <Sortable.Touchable
+      onTap={() => {
+        if (selectedActivities.length === 0) {
+          if (activity.locked && !authenticated) {
+            authenticate();
+          }
+          if (activity.unit.type === "none") {
+            if (todayNPoints > 0) {
+              navigation.navigate("EditDataPoint", {
+                activityUuid,
+                inputData: { type: "edit", uuids: [lastTodayPoint.uuid] },
+              });
+            } else {
+              navigation.navigate("EditDataPoint", {
+                activityUuid,
+                inputData: { type: "new", dataPoint: { date: dayToISO(today) } },
+              });
+            }
+          } else {
+            switch (activity.special?.type ?? null) {
+              case "ble_scale":
+                navigation.navigate("BleScaleInput", { activityUuid });
+                break;
+              case null:
+                navigation.navigate("EditDataPoint", {
+                  activityUuid,
+                  inputData: { type: "new", dataPoint: { date: dayToISO(today) } },
+                });
+                break;
+            }
+          }
+        } else {
+          toggleSelected();
+        }
+      }}
+      onLongPress={() => {
+        if (selectedActivities.length > 0) {
+          return;
+        }
+        if ((authenticated || !activity.locked) && activity.unit.type === "none") {
+          if (todayNPoints > 0) {
+            deleteActivityDataPoint(activityUuid, end - 1);
+          } else {
+            updateActivityDataPoint(activityUuid, undefined, { date: dayToISO(today), uuid: Crypto.randomUUID() });
+          }
+        }
+      }}
+      style={addButtonStyle}
+    >
+      {/* Only the pressed look: the touchable around it takes the presses */}
+      <Pressable
+        style={({ pressed }) => ({
+          flex: 1,
+          alignItems: "center",
+          justifyContent: "center",
+          opacity: pressed ? 0.5 : 1,
+        })}
+      >
+        {(() => {
+          if (activity.unit.type === "none") {
+            if (todayNPoints > 1) {
+              return <DoubleCheckIcon color={palette[activity.color]} />;
+            } else if (todayNPoints === 1) {
+              return <CheckIcon color={palette[activity.color]} />;
+            } else {
+              return <CloseIcon color={palette[activity.color]} />;
+            }
+          } else {
+            switch (activity.special?.type ?? null) {
+              case "ble_scale":
+                return <BleScaleIcon color={palette[activity.color]} />;
+              case null:
+                return <PlusIcon color={palette[activity.color]} />;
+            }
+          }
+        })()}
+      </Pressable>
+    </Sortable.Touchable>
+  );
+
+  if (layout === "list") {
+    return (
+      <Animated.View style={[styles.activityCard, cardStyle, { height }, selectedBorder]}>
+        {/* Presses alongside the list's drag to reorder, which starts on a short hold */}
+        <Sortable.Touchable
+          onLongPress={() => {
+            toggleSelected();
+          }}
+          onTap={() => {
+            if (selectedActivities.length === 0) {
+              if (activity.locked && !authenticated) {
+                authenticate();
+              }
+              navigation.navigate("Activity", { activityUuid });
+            } else {
+              toggleSelected();
+            }
+          }}
+          style={{ flex: 1 }}
+        >
+          {/* Only the ripple: the touchable around it takes the presses */}
+          <Pressable android_ripple={{ foreground: true, color: theme.elevation3 }} style={styles.activityRow}>
+            <View style={styles.activityTitleContainer}>
+              <View style={styles.activityTitleRow}>
+                {activity.locked && authenticated && (
+                  <MaterialCommunityIcons name="lock-open-variant" size={16} color={palette[activity.color]} />
+                )}
+                <Text numberOfLines={1} style={[styles.activityTitle, { color: palette[activity.color] }]}>
+                  {activity.name}
+                </Text>
+              </View>
+            </View>
+            {statValues.map((value, index) => (
+              <View key={index} style={styles.activityValueContainer}>
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  style={[styles.activityValue, { color: palette[activity.color] }]}
+                >
+                  {value}
+                </Text>
+              </View>
+            ))}
+          </Pressable>
+        </Sortable.Touchable>
+        {addButton(styles.addDataPointButton)}
+      </Animated.View>
+    );
+  }
+
+  const name = (
+    <View style={styles.activityTitleRow}>
+      {activity.locked && authenticated && <MaterialCommunityIcons name="lock-open-variant" size={16} color={color} />}
+      <Text numberOfLines={1} style={[styles.tileName, { color }]}>
+        {activity.name}
+      </Text>
+    </View>
+  );
   return (
     <Animated.View
-      style={[styles.activityCard, { height, borderWidth: isSelected ? 2 : 0, borderColor: palette[activity.color] }]}
+      style={[
+        styles.tile,
+        cardStyle,
+        { height, borderTopColor: color },
+        theme.black
+          ? { borderWidth: 1, borderTopWidth: 4, borderColor: theme.outlineVariant, borderTopColor: color }
+          : null,
+        selectedBorder,
+      ]}
     >
-      {/* Presses alongside the list's drag to reorder, which starts on a short hold */}
       <Sortable.Touchable
         onLongPress={() => {
           toggleSelected();
@@ -125,108 +285,24 @@ const ActivityCard = ({
         style={{ flex: 1 }}
       >
         {/* Only the ripple: the touchable around it takes the presses */}
-        <Pressable android_ripple={{ foreground: true, color: theme.elevation3 }} style={styles.activityRow}>
-          <View style={styles.activityTitleContainer}>
-            <View style={styles.activityTitleRow}>
-              {activity.locked && authenticated && (
-                <MaterialCommunityIcons name="lock-open-variant" size={16} color={palette[activity.color]} />
-              )}
-              <Text numberOfLines={1} style={[styles.activityTitle, { color: palette[activity.color] }]}>
-                {activity.name}
-              </Text>
-            </View>
+        <Pressable android_ripple={{ foreground: true, color: theme.elevation3 }} style={styles.tileBody}>
+          {name}
+          <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.tileValue, { color }]}>
+            {firstStat === undefined ? "" : renderStatValue(firstStat, activity, weekStart)}
+          </Text>
+          <Text numberOfLines={1} style={styles.tileLabel}>
+            {firstStat?.label ?? ""}
+          </Text>
+          <View style={{ flex: 1 }} />
+          {/* The last 7 days, today last: which have any point */}
+          <View style={styles.tileWeek}>
+            {recentDaysWithPoints(activity.dataPoints, today, 7).map((hasPoint, i) => (
+              <View key={i} style={[styles.tileDay, { backgroundColor: hasPoint ? color : emptyDay }]} />
+            ))}
           </View>
-          {statValues.map((value, index) => (
-            <View key={index} style={styles.activityValueContainer}>
-              <Text
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                style={[styles.activityValue, { color: palette[activity.color] }]}
-              >
-                {value}
-              </Text>
-            </View>
-          ))}
         </Pressable>
       </Sortable.Touchable>
-      <Sortable.Touchable
-        onTap={() => {
-          if (selectedActivities.length === 0) {
-            if (activity.locked && !authenticated) {
-              authenticate();
-            }
-            if (activity.unit.type === "none") {
-              if (todayNPoints > 0) {
-                navigation.navigate("EditDataPoint", {
-                  activityUuid,
-                  inputData: { type: "edit", uuids: [lastTodayPoint.uuid] },
-                });
-              } else {
-                navigation.navigate("EditDataPoint", {
-                  activityUuid,
-                  inputData: { type: "new", dataPoint: { date: dayToISO(today) } },
-                });
-              }
-            } else {
-              switch (activity.special?.type ?? null) {
-                case "ble_scale":
-                  navigation.navigate("BleScaleInput", { activityUuid });
-                  break;
-                case null:
-                  navigation.navigate("EditDataPoint", {
-                    activityUuid,
-                    inputData: { type: "new", dataPoint: { date: dayToISO(today) } },
-                  });
-                  break;
-              }
-            }
-          } else {
-            toggleSelected();
-          }
-        }}
-        onLongPress={() => {
-          if (selectedActivities.length > 0) {
-            return;
-          }
-          if ((authenticated || !activity.locked) && activity.unit.type === "none") {
-            if (todayNPoints > 0) {
-              deleteActivityDataPoint(activityUuid, end - 1);
-            } else {
-              updateActivityDataPoint(activityUuid, undefined, { date: dayToISO(today), uuid: Crypto.randomUUID() });
-            }
-          }
-        }}
-        style={styles.addDataPointButton}
-      >
-        {/* Only the pressed look: the touchable around it takes the presses */}
-        <Pressable
-          style={({ pressed }) => ({
-            flex: 1,
-            alignItems: "center",
-            justifyContent: "center",
-            opacity: pressed ? 0.5 : 1,
-          })}
-        >
-          {(() => {
-            if (activity.unit.type === "none") {
-              if (todayNPoints > 1) {
-                return <DoubleCheckIcon color={palette[activity.color]} />;
-              } else if (todayNPoints === 1) {
-                return <CheckIcon color={palette[activity.color]} />;
-              } else {
-                return <CloseIcon color={palette[activity.color]} />;
-              }
-            } else {
-              switch (activity.special?.type ?? null) {
-                case "ble_scale":
-                  return <BleScaleIcon color={palette[activity.color]} />;
-                case null:
-                  return <PlusIcon color={palette[activity.color]} />;
-              }
-            }
-          })()}
-        </Pressable>
-      </Sortable.Touchable>
+      {addButton(styles.tileAddButton)}
     </Animated.View>
   );
 };
@@ -356,6 +432,10 @@ const Activities: React.FC<ActivitiesProps> = ({ navigation }) => {
   };
 
   const itemHeight = 40 * dimensions.fontScale;
+  const layout: TabLayout = currentTab.layout ?? "list";
+  const tileHeight = 136 * dimensions.fontScale;
+  // Two tiles a row on a phone; more on a wide display
+  const tileColumns = wideDisplay ? (dimensions.width > 900 ? 4 : 3) : 2;
   // Scrolled by the drag near its edges
   const scrollRef = useAnimatedRef<Animated.ScrollView>();
 
@@ -482,7 +562,11 @@ const Activities: React.FC<ActivitiesProps> = ({ navigation }) => {
                 <Animated.ScrollView ref={scrollRef} contentContainerStyle={styles.listContainer}>
                   {/* Hold a card briefly and drag it to reorder */}
                   <Sortable.Grid
-                    columns={1}
+                    // A fresh grid when the layout changes, so that it measures its items anew
+                    key={layout}
+                    columns={layout === "tiles" ? tileColumns : 1}
+                    rowGap={layout === "tiles" ? 8 : 4}
+                    columnGap={8}
                     data={visibleActivities}
                     keyExtractor={(activity) => activity.uuid}
                     renderItem={({ item }) => (
@@ -491,11 +575,12 @@ const Activities: React.FC<ActivitiesProps> = ({ navigation }) => {
                         navigation={navigation}
                         selectedActivities={selectedActivities}
                         setSelectedActivities={setSelectedActivities}
-                        height={itemHeight - 4}
+                        height={layout === "tiles" ? tileHeight : itemHeight}
+                        layout={layout}
                       />
                     )}
-                    // Cards move only up and down, keeping where they were picked up
-                    overDrag="vertical"
+                    // List cards move only up and down; tiles anywhere in the grid
+                    overDrag={layout === "tiles" ? "both" : "vertical"}
                     enableActiveItemSnap={false}
                     activeItemScale={1.03}
                     inactiveItemOpacity={1}
@@ -513,14 +598,15 @@ const Activities: React.FC<ActivitiesProps> = ({ navigation }) => {
           </LayoutAnimationConfig>
         </View>
       </GestureDetector>
-      <NameDialog
+      <TabDialog
         visible={newTabDialogVisible}
         title="New tab"
         initialName=""
+        initialLayout="list"
         onDismiss={() => setNewTabDialogVisible(false)}
-        onSave={(name) => {
+        onSave={(name, layout) => {
           setNewTabDialogVisible(false);
-          const tabUuid = addTab(name);
+          const tabUuid = addTab(name, layout);
           moveSelectedTo(tabUuid);
           setCurrentTabUuid(tabUuid);
         }}
@@ -542,14 +628,55 @@ const getStyles = (theme: any, wideDisplay: boolean, dimensions: any) =>
       paddingTop: 2,
     },
     listContainer: {
-      padding: 2,
+      padding: 4,
     },
     activityCard: {
-      backgroundColor: theme.elevation1,
-      elevation: 1,
-      margin: 2,
-      borderRadius: 2,
       flexDirection: "row",
+      overflow: "hidden",
+    },
+    tile: {
+      borderTopWidth: 4,
+      overflow: "hidden",
+    },
+    tileBody: {
+      flex: 1,
+      paddingTop: 8,
+      paddingBottom: 10,
+      paddingLeft: 12,
+      paddingRight: 8,
+    },
+    tileName: {
+      fontSize: 15,
+      fontWeight: "500",
+      flexShrink: 1,
+      // Clear of the add button in the corner
+      marginRight: 36,
+      lineHeight: 28,
+    },
+    tileValue: {
+      fontSize: 28,
+      fontWeight: "500",
+      marginTop: 2,
+    },
+    tileLabel: {
+      fontSize: 12,
+      color: theme.onSurfaceVariant,
+    },
+    tileWeek: {
+      flexDirection: "row",
+      gap: 4,
+    },
+    tileDay: {
+      flex: 1,
+      height: 6,
+      borderRadius: 3,
+    },
+    tileAddButton: {
+      position: "absolute",
+      top: 0,
+      right: 0,
+      width: 44,
+      height: 44,
     },
     activityRow: {
       paddingHorizontal: 10 * dimensions.fontScale,

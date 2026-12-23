@@ -31,7 +31,7 @@ const ACTIVITY_KEYS = [
 const POINT_KEYS = ["uuid", "date", "value", "note", "tags"];
 const GROUP_KEYS = ["uuid", "tags"];
 const TAG_KEYS = ["uuid", "name", "color"];
-const TAB_KEYS = ["uuid", "name", "order"];
+const TAB_KEYS = ["uuid", "name", "layout", "order"];
 
 /** What an activity gets for a field it lacks, where a missing one can be filled in */
 const ACTIVITY_DEFAULTS: Record<string, () => unknown> = {
@@ -127,6 +127,8 @@ export const checkImport = (
   const tabWarnings = new Warnings();
   const tabs: ActivityTab[] = rawTabs.map((raw: any) => {
     const tab = pick(raw, TAB_KEYS, (key) => tabWarnings.add(`unknown field '${key}' (ignored)`));
+    // Files from before tab layouts have none: a list, as the tabs were then
+    if (tab.layout !== "list" && tab.layout !== "tiles") tab.layout = "list";
     return tab as ActivityTab;
   });
   warnings.push(

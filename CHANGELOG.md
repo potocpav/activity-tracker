@@ -20,6 +20,7 @@
 - **Progressor connects by itself**: once connected, the Progressor screen reconnects to your device whenever it is nearby, and shows whether it is connected. Connect Device lists your devices (with battery, Disconnect and Forget) and the ones nearby. Recording starts reliably, and losing the device mid-recording says so
 - **Alternate tags after each pull**: for Progressor activities, pick a tag group (say Left → Right) and the selected tag moves on to the next one after every pull
 - **Clearer Progressor graph**: each pull is a shaded band with its average weight and length, the current pull is highlighted once it's long enough to count, and the scale adapts smoothly from under a kilo to a hundred, with your minimum pull weight as a dashed line
+- **Tiles layout per tab**: in Edit Tabs, tap a tab to show its activities as a list or as tiles. A tile shows the first stat and which of the last 7 days have a point. List cards lose their shadow and get rounder corners
 
 #### Minor
 

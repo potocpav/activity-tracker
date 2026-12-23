@@ -48,6 +48,7 @@ export const FIELDS: Record<string, string> = {
   tabs: "Tabs the activities are grouped in, as a list.",
   "tabs[].uuid": "Unique id.",
   "tabs[].name": "Shown name.",
+  "tabs[].layout": "How the tab shows its activities: 'list' (one line each) or 'tiles' (a grid).",
   "tabs[].order": "Position among the tabs: strings sorted by plain comparison, e.g. 'a0' < 'a1' < 'b'.",
   currentTabUuid: "The tab the app opens on.",
   activities: "Activities, keyed by their uuid.",

@@ -23,7 +23,7 @@ const fillMissingUuidsLegacy = (persisted: any) => {
   });
 };
 
-export const version = 48;
+export const version = 49;
 
 export const migrate = (persisted: any, version: number) => {
   if (version < 6) {
@@ -265,6 +265,12 @@ export const migrate = (persisted: any, version: number) => {
       for (const item of [...(activity.stats ?? []), ...(activity.calendars ?? []), ...(activity.graphs ?? [])]) {
         item.uuid ??= newUuid();
       }
+    });
+  }
+  if (version < 49) {
+    // Tabs choose how they show their activities; they all showed a list until now
+    (persisted.tabs ?? []).forEach((tab: any) => {
+      tab.layout ??= "list";
     });
   }
   return persisted;

@@ -8,7 +8,7 @@ import type { ActivityTab, ActivityType } from "./StoreTypes";
 
 const STORE_VERSION = 47;
 
-const tab: ActivityTab = { uuid: "t1", name: "Sport", order: "a0" };
+const tab: ActivityTab = { uuid: "t1", name: "Sport", layout: "list", order: "a0" };
 const filter = {
   tagFilters: [{ groupUuid: "g1", tags: ["OS", null] }],
   valueConstraints: [{ subUnit: null, min: 1, max: null }],
@@ -146,7 +146,7 @@ describe("format notes", () => {
 
 describe("export files", () => {
   test("hold the chosen activities and their tabs, and settings only when asked", () => {
-    const other: ActivityTab = { uuid: "t2", name: "Other", order: "a1" };
+    const other: ActivityTab = { uuid: "t2", name: "Other", layout: "list", order: "a1" };
     const file = B.exportFile([tab, other], [gym], null, STORE_VERSION, "4.1.0");
     assert.deepEqual(file.tabs, [tab]);
     assert.deepEqual(Object.keys(file.activities), ["a2"]);
@@ -164,7 +164,7 @@ describe("export files", () => {
 
 describe("exportRows", () => {
   test("lists activities by tab, leaving locked ones out unless asked", () => {
-    const later: ActivityTab = { uuid: "t0", name: "First", order: "a" };
+    const later: ActivityTab = { uuid: "t0", name: "First", layout: "list", order: "a" };
     const locked = { ...gym, uuid: "a3", name: "Diary", locked: true, order: "b" };
     const first = { ...climbing, uuid: "a4", tabUuid: "t0" };
     const activities = { a1: climbing, a3: locked, a4: first };

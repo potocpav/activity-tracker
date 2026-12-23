@@ -33,7 +33,7 @@ const act = (uuid: string, tabUuid: string, order: string, extra: Partial<Activi
   }) as ActivityType;
 
 const model = (tabs: [string, string, string][], activities: ActivityType[], extra: Partial<Model> = {}): Model => ({
-  tabs: tabs.map(([uuid, name, order]) => ({ uuid, name, order })),
+  tabs: tabs.map(([uuid, name, order]) => ({ uuid, name, layout: "list" as const, order })),
   activities: Object.fromEntries(activities.map((a) => [a.uuid, a])),
   currentTabUuid: tabs[0]?.[0] ?? null,
   deletedTabs: [],

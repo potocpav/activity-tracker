@@ -22,6 +22,7 @@ import {
   GraphType,
   DataFilter,
   NewActivity,
+  TabLayout,
 } from "./StoreTypes";
 import { areUnitsEqual } from "./Unit";
 import { persist, createJSONStorage } from "zustand/middleware";
@@ -160,6 +161,10 @@ const useStore = create<State>()(
         set((state: State) => Ops.renameTab(state, tabUuid, name));
       },
 
+      setTabLayout: (tabUuid: string, layout: TabLayout) => {
+        set((state: State) => Ops.setTabLayout(state, tabUuid, layout));
+      },
+
       /** Moves an activity to the position of another one in its tab (see `Ops.moveActivity`). */
       moveActivity: (fromUuid: string, toUuid: string) => {
         set((state: State) => Ops.moveActivity(state, fromUuid, toUuid));
@@ -172,9 +177,9 @@ const useStore = create<State>()(
       },
 
       /** Adds an empty tab after all others, and returns its uuid. */
-      addTab: (name: string): string => {
+      addTab: (name: string, layout: TabLayout = "list"): string => {
         const uuid = env.newUuid();
-        set((state: State) => Ops.addTab(state, name, [], env, uuid));
+        set((state: State) => Ops.addTab(state, name, [], env, uuid, layout));
         return uuid;
       },
 

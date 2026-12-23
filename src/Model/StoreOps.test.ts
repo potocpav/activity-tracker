@@ -112,6 +112,19 @@ describe("tabs", () => {
     assert.deepEqual(after.tabs[1], { ...model.tabs[1], name: "Sport" });
   });
 
+  test("a tab starts as a list, or as given, and its layout changes alone", () => {
+    const { env, model } = abcd();
+    let m = Ops.addTab(model, "two", [], env, "two");
+    m = Ops.addTab(m, "grid", [], env, "grid", "tiles");
+    assert.deepEqual(
+      m.tabs.map((tab) => tab.layout),
+      ["list", "list", "tiles"],
+    );
+    const after = Ops.setTabLayout(m, "two", "tiles");
+    assert.deepEqual(after.tabs[1], { ...m.tabs[1], layout: "tiles" });
+    assert.deepEqual(after.tabs[2], m.tabs[2]);
+  });
+
   test("moving a tab changes only its key", () => {
     const { model } = threeTabs();
     const down = Ops.moveTab(model, model.tabs[0].uuid, "three");

@@ -1,4 +1,12 @@
-import type { ActivityTab, ActivityType, DataPoint, NewActivity, PointFilter, Tombstone } from "./StoreTypes";
+import type {
+  ActivityTab,
+  ActivityType,
+  DataPoint,
+  NewActivity,
+  PointFilter,
+  TabLayout,
+  Tombstone,
+} from "./StoreTypes";
 import { copyTagGroups } from "./Tags.ts";
 import type { Env } from "./Uuid";
 import { byOrder, keyBetween, keysBetween } from "./Order.ts";
@@ -21,7 +29,7 @@ export type Model = {
 };
 
 export const emptyModel = (env: Env): Model => {
-  const tab: ActivityTab = { uuid: env.newUuid(), name: "Activities", order: keyBetween(null, null) };
+  const tab: ActivityTab = { uuid: env.newUuid(), name: "Activities", layout: "list", order: keyBetween(null, null) };
   return {
     tabs: [tab],
     activities: {},
@@ -76,8 +84,9 @@ export const addTab = (
   activities: NewActivity[],
   env: Env,
   uuid: string = env.newUuid(),
+  layout: TabLayout = "list",
 ): Model => {
-  const tab: ActivityTab = { uuid, name, order: keyBetween(model.tabs.at(-1)?.order ?? null, null) };
+  const tab: ActivityTab = { uuid, name, layout, order: keyBetween(model.tabs.at(-1)?.order ?? null, null) };
   const orders = keysBetween(null, null, activities.length);
   const placed = Object.fromEntries(
     activities.map((activity, i) => [activity.uuid, { ...activity, tabUuid: tab.uuid, order: orders[i] }]),
@@ -88,6 +97,11 @@ export const addTab = (
 export const renameTab = (model: Model, tabUuid: string, name: string): Model => ({
   ...model,
   tabs: model.tabs.map((tab) => (tab.uuid === tabUuid ? { ...tab, name } : tab)),
+});
+
+export const setTabLayout = (model: Model, tabUuid: string, layout: TabLayout): Model => ({
+  ...model,
+  tabs: model.tabs.map((tab) => (tab.uuid === tabUuid ? { ...tab, layout } : tab)),
 });
 
 /**

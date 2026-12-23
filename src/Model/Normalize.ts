@@ -32,6 +32,7 @@ export const normalizeLegacyState = (persisted: any, newUuid: () => string): any
     const tab: ActivityTab = {
       uuid: unique(legacyTab.uuid),
       name: legacyTab.tabName ?? legacyTab.name ?? "Activities",
+      layout: "list",
       order: tabOrders[tabIndex],
     };
     tabs.push(tab);
