@@ -33,12 +33,10 @@ import { CheckButton, DeleteButton, ButtonRow, Button, ColorButton, PlusIcon, Sw
 import * as Crypto from "expo-crypto";
 import { withActivityLock } from "../Components/LockedActivity";
 import Hint from "../Components/Hint";
-import DraggableItem, { DragState } from "../Components/DraggableItem";
 import TagGroupsSaveDialog from "../Components/TagGroupsSaveDialog";
 import { applyTagGroups, conflictFilter, TagConflict, TagGroupsChange } from "../Model/Tags";
 import { emptyPointFilter, listFilterOf } from "../Model/Filter";
-import { useSharedValue } from "react-native-reanimated";
-import { GestureDetector, Pressable as GesturePressable } from "react-native-gesture-handler";
+import Sortable from "react-native-sortables";
 
 /** A tag group as edited here; `key` identifies a group that has no uuid yet */
 type EditedGroup = SetTagGroup & { key: string };
@@ -69,59 +67,42 @@ const TagRow = ({
   palette: string[];
   theme: Theme;
 }) => {
-  const dragState = useSharedValue<DragState | null>(null);
-  const sizes = useSharedValue<number[]>([]);
-  React.useLayoutEffect(() => {
-    dragState.set(null);
-  }, [tags, dragState]);
   const tagKey = (tag: SetTag) => tag.oldTagName ?? `new:${tag.name}`;
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flex: 1 }}>
       <View style={{ flexDirection: "row", alignItems: "center" }}>
-        {tags.map((tag, index) => (
-          <DraggableItem
-            key={tagKey(tag)}
-            horizontal
-            sizes={sizes}
-            dragState={dragState}
-            index={index}
-            itemKey={tagKey(tag)}
-            onMove={(from: number, to: number) => {
-              const reordered = [...tags];
-              const [moved] = reordered.splice(from, 1);
-              reordered.splice(to, 0, moved);
-              onReorder(reordered);
-            }}
-            numberOfItems={tags.length}
-          >
-            {(dragGesture) => (
-              <GesturePressable
-                simultaneousWith={dragGesture}
-                onPress={() => onPressTag(tag)}
-                // A long press starts a drag; handling it here keeps the release from counting as a press
-                onLongPress={() => {}}
-                delayLongPress={300}
-                android_ripple={{ foreground: true, color: theme.elevation3 }}
-                style={{
-                  paddingHorizontal: 16,
-                  paddingVertical: 6,
-                  overflow: "hidden",
-                  backgroundColor: palette[tag.color],
-                  borderTopLeftRadius: index === 0 ? 8 : 0,
-                  borderBottomLeftRadius: index === 0 ? 8 : 0,
-                  borderLeftWidth: index === 0 ? 0 : 1,
-                  borderLeftColor: theme.surface,
-                }}
+        {/* Hold a tag briefly and drag it to reorder */}
+        <Sortable.Flex
+          flexDirection="row"
+          flexWrap="nowrap"
+          alignItems="center"
+          activeItemScale={1.05}
+          inactiveItemOpacity={1}
+          onDragEnd={({ order }) => onReorder(order(tags))}
+        >
+          {tags.map((tag, index) => (
+            <Sortable.Touchable
+              key={tagKey(tag)}
+              onTap={() => onPressTag(tag)}
+              style={{
+                paddingHorizontal: 16,
+                paddingVertical: 6,
+                overflow: "hidden",
+                backgroundColor: palette[tag.color],
+                borderTopLeftRadius: index === 0 ? 8 : 0,
+                borderBottomLeftRadius: index === 0 ? 8 : 0,
+                borderLeftWidth: index === 0 ? 0 : 1,
+                borderLeftColor: theme.surface,
+              }}
+            >
+              <Text
+                style={{ fontSize: 14, lineHeight: 20, fontWeight: "500", letterSpacing: 0.1, color: theme.surface }}
               >
-                <Text
-                  style={{ fontSize: 14, lineHeight: 20, fontWeight: "500", letterSpacing: 0.1, color: theme.surface }}
-                >
-                  {tag.name}
-                </Text>
-              </GesturePressable>
-            )}
-          </DraggableItem>
-        ))}
+                {tag.name}
+              </Text>
+            </Sortable.Touchable>
+          ))}
+        </Sortable.Flex>
         <Pressable
           onPress={onAddTag}
           android_ripple={{ foreground: true, color: theme.elevation3 }}
@@ -313,10 +294,6 @@ const EditActivity: FC<EditActivityProps> = ({ navigation, route }) => {
   // A group left without tags is gone
   const setGroupState = (groups: EditedGroup[]) => setGroupStateRaw(groups.filter((g) => g.tags.length > 0));
   const tagState = groupState.flatMap((group) => group.tags);
-  const groupDragState = useSharedValue<DragState | null>(null);
-  React.useLayoutEffect(() => {
-    groupDragState.set(null);
-  }, [groupState, groupDragState]);
   // The group the dialog's tag goes to: an index into `groupState`, or -1 for a new group
   const [tagDialogGroup, setTagDialogGroup] = useState(-1);
   // What saving would do to the points and filters, while the save dialog asks
@@ -824,55 +801,46 @@ const EditActivity: FC<EditActivityProps> = ({ navigation, route }) => {
                   Each row is a group. Tags in a group are mutually exclusive.
                 </Text>
               )}
-              {groupState.map((group, groupIndex) => (
-                <DraggableItem
-                  key={group.key}
-                  handle
-                  dragState={groupDragState}
-                  index={groupIndex}
-                  itemKey={group.key}
-                  onMove={(from: number, to: number) => {
-                    const groups = [...groupState];
-                    const [moved] = groups.splice(from, 1);
-                    groups.splice(to, 0, moved);
-                    setGroupState(groups);
-                  }}
-                  itemHeight={GROUP_ROW_HEIGHT}
-                  numberOfItems={groupState.length}
-                >
-                  {(dragGesture) => (
-                    <View style={[styles.groupRow, { backgroundColor: theme.surface }]}>
-                      <GestureDetector gesture={dragGesture}>
-                        <View style={styles.groupHandle}>
-                          <MaterialCommunityIcons name="drag" size={22} color={theme.onSurfaceVariant} />
-                        </View>
-                      </GestureDetector>
-                      <TagRow
-                        tags={group.tags}
-                        onPressTag={(tag: SetTag) => {
-                          setTagDialogVisible(true);
-                          setTagDialogName(tag.name);
-                          setTagDialogNameInput(tag.name);
-                          setTagDialogColorInput(tag.color);
-                          setTagDialogGroup(groupIndex);
-                        }}
-                        onAddTag={() => {
-                          setTagDialogVisible(true);
-                          setTagDialogName("");
-                          setTagDialogNameInput("");
-                          setTagDialogColorInput(Math.floor(Math.random() * palette.length));
-                          setTagDialogGroup(groupIndex);
-                        }}
-                        onReorder={(tags: SetTag[]) =>
-                          setGroupState(groupState.map((g) => (g.key === group.key ? { ...g, tags } : g)))
-                        }
-                        palette={palette}
-                        theme={theme}
-                      />
-                    </View>
-                  )}
-                </DraggableItem>
-              ))}
+              {/* Drag a group by its handle to reorder */}
+              <Sortable.Grid
+                columns={1}
+                data={groupState}
+                keyExtractor={(group) => group.key}
+                customHandle
+                dragActivationDelay={0}
+                activeItemScale={1}
+                inactiveItemOpacity={1}
+                onDragEnd={({ data }) => setGroupState(data)}
+                renderItem={({ item: group, index: groupIndex }) => (
+                  <View style={[styles.groupRow, { backgroundColor: theme.surface }]}>
+                    <Sortable.Handle style={styles.groupHandle}>
+                      <MaterialCommunityIcons name="drag" size={22} color={theme.onSurfaceVariant} />
+                    </Sortable.Handle>
+                    <TagRow
+                      tags={group.tags}
+                      onPressTag={(tag: SetTag) => {
+                        setTagDialogVisible(true);
+                        setTagDialogName(tag.name);
+                        setTagDialogNameInput(tag.name);
+                        setTagDialogColorInput(tag.color);
+                        setTagDialogGroup(groupIndex);
+                      }}
+                      onAddTag={() => {
+                        setTagDialogVisible(true);
+                        setTagDialogName("");
+                        setTagDialogNameInput("");
+                        setTagDialogColorInput(Math.floor(Math.random() * palette.length));
+                        setTagDialogGroup(groupIndex);
+                      }}
+                      onReorder={(tags: SetTag[]) =>
+                        setGroupState(groupState.map((g) => (g.key === group.key ? { ...g, tags } : g)))
+                      }
+                      palette={palette}
+                      theme={theme}
+                    />
+                  </View>
+                )}
+              />
               <View style={{ flexDirection: "row" }}>
                 <Pressable
                   onPress={() => {

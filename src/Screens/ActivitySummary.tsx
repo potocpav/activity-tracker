@@ -1,4 +1,4 @@
-import React, { Fragment, useEffect, useLayoutEffect, useRef } from "react";
+import React, { Fragment, useEffect, useRef } from "react";
 import { LayoutChangeEvent, ScrollView, StyleSheet, Text, View } from "react-native";
 import type { Reveal } from "../Components/FilterActions";
 import useStore from "../Model/Store";
@@ -8,9 +8,7 @@ import ActivityGraph from "../Components/Activity/ActivityGraph";
 import ActivityCalendar from "../Components/Activity/ActivityCalendar";
 import StatView from "../Components/StatView";
 import { useAppTheme, useThemePalette } from "../Model/Theme";
-import Animated, { LinearTransition, useSharedValue } from "react-native-reanimated";
-import DraggableGridItem, { GridCenter } from "../Components/DraggableGridItem";
-import { DragState } from "../Components/DraggableItem";
+import Sortable from "react-native-sortables";
 import Hint from "../Components/Hint";
 import DraftNotes from "../Components/DraftNotes";
 import { Divider } from "../Components/Element";
@@ -35,13 +33,16 @@ const ActivitySummary = ({
   const palette = useThemePalette();
   const styles = getStyles(theme);
 
-  // Stats are reordered by long-pressing and dragging them
-  const statDrag = useSharedValue<DragState | null>(null);
-  const statCenters = useSharedValue<GridCenter[]>([]);
-  // Once the reordered stats are committed, end the drop, before the stats move back
-  useLayoutEffect(() => {
-    statDrag.set(null);
-  }, [activity.stats, statDrag]);
+  // Stats have no ids: each is known by its contents, and the count of equal ones before it
+  const statKeys = (() => {
+    const seen = new Map<string, number>();
+    return activity.stats.map((stat) => {
+      const content = JSON.stringify(stat);
+      const n = seen.get(content) ?? 0;
+      seen.set(content, n + 1);
+      return `${content}#${n}`;
+    });
+  })();
 
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   // Scrolls to the revealed item when it reports its position
@@ -89,32 +90,28 @@ const ActivitySummary = ({
                   <Text style={styles.sectionHeader}>Overview</Text>
                 </View>
               </View>
-              <Animated.View layout={LinearTransition} style={styles.statsContainer}>
+              {/* Long-press and drag a stat to reorder */}
+              <Sortable.Flex
+                flexDirection="row"
+                flexWrap="wrap"
+                justifyContent="space-around"
+                alignItems="center"
+                onDragEnd={({ fromIndex, toIndex }) => {
+                  if (fromIndex !== toIndex) moveActivityStat(activityUuid, fromIndex, toIndex);
+                }}
+              >
                 {activity.stats.map((stat: Stat, index: number) => (
-                  <DraggableGridItem
-                    key={index}
-                    dragState={statDrag}
-                    centers={statCenters}
-                    index={index}
-                    itemKey={String(index)}
-                    numberOfItems={activity.stats.length}
-                    onMove={(from, to) => moveActivityStat(activityUuid, from, to)}
+                  <Sortable.Touchable
+                    key={statKeys[index]}
+                    onTap={() => {
+                      dismissHint("overview_edit_hint");
+                      navigation.navigate("EditStat", { activityUuid, statId: index });
+                    }}
                   >
-                    {(dragGesture) => (
-                      <StatView
-                        stat={stat}
-                        activity={activity}
-                        onPress={() => {
-                          dismissHint("overview_edit_hint");
-                          navigation.navigate("EditStat", { activityUuid, statId: index });
-                        }}
-                        sharedTransitionTag={index == 0 ? "tag" : undefined}
-                        dragGesture={dragGesture}
-                      />
-                    )}
-                  </DraggableGridItem>
+                    <StatView stat={stat} activity={activity} />
+                  </Sortable.Touchable>
                 ))}
-              </Animated.View>
+              </Sortable.Flex>
               {activity.dataPoints.length > 20 && activity.stats.length > 0 && <Hint hint="overview_edit_hint" />}
             </View>
             <Divider />
@@ -175,12 +172,6 @@ const getStyles = (theme: any) =>
     },
     addStat: {
       padding: 10,
-    },
-    statsContainer: {
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "space-around",
-      flexWrap: "wrap",
     },
   });
 

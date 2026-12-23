@@ -1,13 +1,5 @@
-import React, { useState, useLayoutEffect, useMemo, useEffect } from "react";
-import {
-  Alert,
-  StyleSheet,
-  Text,
-  View,
-  useWindowDimensions,
-  FlatList,
-  ToastAndroid,
-} from "react-native";
+import React, { useState, useMemo, useEffect } from "react";
+import { Alert, StyleSheet, Text, View, useWindowDimensions, ToastAndroid } from "react-native";
 import useStore from "../Model/Store";
 import { ActivityType, dayToISO, Stat, ActivityTab } from "../Model/StoreTypes";
 import { byOrder } from "../Model/Order";
@@ -37,13 +29,13 @@ import Animated, {
   FadeInLeft,
   FadeInRight,
   LayoutAnimationConfig,
-  useSharedValue,
+  useAnimatedRef,
 } from "react-native-reanimated";
-import { GestureDetector, PanGesture, Pressable, usePanGesture } from "react-native-gesture-handler";
+import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
+import Sortable from "react-native-sortables";
 import SettingsButton from "../Components/SettingsButton";
 import Menu from "../Components/Menu";
 import NameDialog from "../Components/NameDialog";
-import DraggableItem, { DragState } from "../Components/DraggableItem";
 import * as Crypto from "expo-crypto";
 import { useAuthenticated, authenticate, deauthenticate } from "../Model/useAuthenticated";
 
@@ -62,14 +54,13 @@ const ActivityCard = ({
   navigation,
   selectedActivities,
   setSelectedActivities,
-  dragGesture,
+  height,
 }: {
   activityUuid: string;
   navigation: any;
   selectedActivities: string[];
   setSelectedActivities: (activities: (activities: string[]) => string[]) => void;
-  // The card's drag-to-reorder gesture: the presses must not block it
-  dragGesture: PanGesture;
+  height: number;
 }) => {
   const activity = useStore((state: any) => state.activities[activityUuid]) as ActivityType | undefined;
   const deleteActivityDataPoint = useStore((state: any) => state.deleteActivityDataPoint);
@@ -114,15 +105,14 @@ const ActivityCard = ({
 
   return (
     <Animated.View
-      style={[styles.activityCard, { borderWidth: isSelected ? 2 : 0, borderColor: palette[activity.color] }]}
+      style={[styles.activityCard, { height, borderWidth: isSelected ? 2 : 0, borderColor: palette[activity.color] }]}
     >
-      <Pressable
-        simultaneousWith={dragGesture}
+      {/* Presses alongside the list's drag to reorder, which starts on a short hold */}
+      <Sortable.Touchable
         onLongPress={() => {
           toggleSelected();
         }}
-        delayLongPress={300}
-        onPress={() => {
+        onTap={() => {
           if (selectedActivities.length === 0) {
             if (activity.locked && !authenticated) {
               authenticate();
@@ -132,7 +122,6 @@ const ActivityCard = ({
             toggleSelected();
           }
         }}
-        android_ripple={{ foreground: true, color: theme.elevation3 }}
         style={styles.activityRow}
       >
         <View style={styles.activityTitleContainer}>
@@ -156,10 +145,9 @@ const ActivityCard = ({
             </Text>
           </View>
         ))}
-      </Pressable>
-      <Pressable
-        simultaneousWith={dragGesture}
-        onPress={() => {
+      </Sortable.Touchable>
+      <Sortable.Touchable
+        onTap={() => {
           if (selectedActivities.length === 0) {
             if (activity.locked && !authenticated) {
               authenticate();
@@ -193,7 +181,6 @@ const ActivityCard = ({
             toggleSelected();
           }
         }}
-        delayLongPress={300}
         onLongPress={() => {
           if (selectedActivities.length > 0) {
             return;
@@ -206,12 +193,7 @@ const ActivityCard = ({
             }
           }
         }}
-        style={({ pressed }) => [
-          styles.addDataPointButton,
-          {
-            opacity: pressed ? 0.5 : 1,
-          },
-        ]}
+        style={styles.addDataPointButton}
       >
         <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
           {(() => {
@@ -233,7 +215,7 @@ const ActivityCard = ({
             }
           })()}
         </View>
-      </Pressable>
+      </Sortable.Touchable>
     </Animated.View>
   );
 };
@@ -362,8 +344,9 @@ const Activities: React.FC<ActivitiesProps> = ({ navigation }) => {
     );
   };
 
-  const dragState = useSharedValue<DragState | null>(null);
   const itemHeight = 40 * dimensions.fontScale;
+  // Scrolled by the drag near its edges
+  const scrollRef = useAnimatedRef<Animated.ScrollView>();
 
   React.useEffect(() => {
     navigation.setOptions({
@@ -450,12 +433,6 @@ const Activities: React.FC<ActivitiesProps> = ({ navigation }) => {
     });
   }, [navigation, theme, tabs, currentTab, activities, selectedActivities, moveMenuVisible, authenticated]);
 
-  // Once the reordered list is committed, end the drop. A layout effect runs before the
-  // cards' animated styles pick up their new positions (those update in passive effects).
-  useLayoutEffect(() => {
-    dragState.set(null);
-  }, [activities, dragState]);
-
   const activityCount = Object.keys(activities).length;
 
   return (
@@ -491,37 +468,32 @@ const Activities: React.FC<ActivitiesProps> = ({ navigation }) => {
               {visibleActivities.length === 0 ? (
                 <EmptyPagePlaceholder title="No activities" subtext="Tap the + button to create an activity" />
               ) : (
-                <FlatList
-                  // A fresh list per tab, so that switching tabs starts at the top
-                  key={currentTab.uuid}
-                  data={visibleActivities}
-                  renderItem={({ item, index }) => (
-                    <DraggableItem
-                      dragState={dragState}
-                      index={index}
-                      itemKey={item.uuid}
-                      onMove={(from: number, to: number) => {
-                        moveActivity(visibleActivities[from].uuid, visibleActivities[to].uuid);
-                        setSelectedActivities([]);
-                      }}
-                      itemHeight={itemHeight}
-                      numberOfItems={visibleActivities.length}
-                    >
-                      {(dragGesture) => (
-                        <ActivityCard
-                          activityUuid={item.uuid}
-                          navigation={navigation}
-                          selectedActivities={selectedActivities}
-                          setSelectedActivities={setSelectedActivities}
-                          dragGesture={dragGesture}
-                        />
-                      )}
-                    </DraggableItem>
-                  )}
-                  keyExtractor={(item) => item.uuid}
-                  contentContainerStyle={styles.listContainer}
-                  ListFooterComponent={() => <Inset type="bottom" />}
-                />
+                <Animated.ScrollView ref={scrollRef} contentContainerStyle={styles.listContainer}>
+                  {/* Hold a card briefly and drag it to reorder */}
+                  <Sortable.Grid
+                    columns={1}
+                    data={visibleActivities}
+                    keyExtractor={(activity) => activity.uuid}
+                    renderItem={({ item }) => (
+                      <ActivityCard
+                        activityUuid={item.uuid}
+                        navigation={navigation}
+                        selectedActivities={selectedActivities}
+                        setSelectedActivities={setSelectedActivities}
+                        height={itemHeight - 4}
+                      />
+                    )}
+                    activeItemScale={1.03}
+                    inactiveItemOpacity={1}
+                    scrollableRef={scrollRef}
+                    onDragEnd={({ fromIndex, toIndex }) => {
+                      if (fromIndex === toIndex) return;
+                      moveActivity(visibleActivities[fromIndex].uuid, visibleActivities[toIndex].uuid);
+                      setSelectedActivities([]);
+                    }}
+                  />
+                  <Inset type="bottom" />
+                </Animated.ScrollView>
               )}
             </Animated.View>
           </LayoutAnimationConfig>
@@ -559,7 +531,6 @@ const getStyles = (theme: any, wideDisplay: boolean, dimensions: any) =>
       padding: 2,
     },
     activityCard: {
-      flex: 1,
       backgroundColor: theme.elevation1,
       elevation: 1,
       margin: 2,

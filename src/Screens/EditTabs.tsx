@@ -1,15 +1,14 @@
-import React, { useLayoutEffect, useMemo, useState } from "react";
-import { Alert, FlatList, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import React, { useMemo, useState } from "react";
+import { Alert, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
-import { useSharedValue } from "react-native-reanimated";
-import { GestureDetector } from "react-native-gesture-handler";
+import Animated, { useAnimatedRef } from "react-native-reanimated";
+import Sortable from "react-native-sortables";
 import useStore from "../Model/Store";
 import { ActivityTab, ActivityType } from "../Model/StoreTypes";
 import { Theme, useAppTheme } from "../Model/Theme";
 import { SystemBars } from "../Components/SystemBars";
 import { Button, PlusIconButton } from "../Components/Element";
-import DraggableItem, { DragState } from "../Components/DraggableItem";
 import NameDialog from "../Components/NameDialog";
 import Inset from "../Components/SafeAreaInset";
 import { authenticate } from "../Model/useAuthenticated";
@@ -67,62 +66,58 @@ const EditTabs = ({ navigation }: { navigation: any }) => {
     );
   };
 
-  const dragState = useSharedValue<DragState | null>(null);
   const itemHeight = 56 * dimensions.fontScale;
-  // Once the reordered list is committed, end the drop (see `DraggableItem`)
-  useLayoutEffect(() => {
-    dragState.set(null);
-  }, [tabs, dragState]);
+  // Scrolled by the drag near its edges
+  const scrollRef = useAnimatedRef<Animated.ScrollView>();
+
+  const renderTab = ({ item: tab }: { item: ActivityTab }) => {
+    const count = tabActivities[tab.uuid]?.length ?? 0;
+    return (
+      <Pressable
+        style={[styles.row, { minHeight: itemHeight }]}
+        android_ripple={{ color: theme.elevation3 }}
+        onPress={() => setDialog({ type: "rename", tab })}
+      >
+        {/* The drag starts here at once; the rest of the row renames the tab */}
+        <Sortable.Handle style={styles.handle}>
+          <MaterialCommunityIcons name="drag" size={24} color={theme.onSurfaceVariant} />
+        </Sortable.Handle>
+        <View style={{ flex: 1 }}>
+          <Text numberOfLines={1} style={styles.name}>
+            {tab.name}
+          </Text>
+          <Text style={styles.count}>{count === 1 ? "1 activity" : `${count} activities`}</Text>
+        </View>
+        {tabs.length > 1 && (
+          <Button onPress={() => confirmDelete(tab)}>
+            <MaterialCommunityIcons name="delete-outline" size={24} color={theme.onSurfaceVariant} />
+          </Button>
+        )}
+      </Pressable>
+    );
+  };
 
   return (
     <SafeAreaView style={styles.container} edges={["left", "right"]}>
       <SystemBars style={theme.variant == "light" ? "dark" : "light"} />
-      <FlatList
-        data={tabs}
-        keyExtractor={(tab) => tab.uuid}
-        ListHeaderComponent={<Text style={styles.help}>Tap a tab to rename it. Drag the handle to reorder.</Text>}
-        renderItem={({ item: tab, index }) => {
-          const count = tabActivities[tab.uuid]?.length ?? 0;
-          return (
-            <DraggableItem
-              dragState={dragState}
-              index={index}
-              itemKey={tab.uuid}
-              itemHeight={itemHeight}
-              numberOfItems={tabs.length}
-              onMove={(from, to) => moveTab(tabs[from].uuid, tabs[to].uuid)}
-              handle
-            >
-              {(dragGesture) => (
-                <Pressable
-                  style={styles.row}
-                  android_ripple={{ color: theme.elevation3 }}
-                  onPress={() => setDialog({ type: "rename", tab })}
-                >
-                  {/* The drag starts here at once; the rest of the row renames the tab */}
-                  <GestureDetector gesture={dragGesture}>
-                    <View style={styles.handle} collapsable={false}>
-                      <MaterialCommunityIcons name="drag" size={24} color={theme.onSurfaceVariant} />
-                    </View>
-                  </GestureDetector>
-                  <View style={{ flex: 1 }}>
-                    <Text numberOfLines={1} style={styles.name}>
-                      {tab.name}
-                    </Text>
-                    <Text style={styles.count}>{count === 1 ? "1 activity" : `${count} activities`}</Text>
-                  </View>
-                  {tabs.length > 1 && (
-                    <Button onPress={() => confirmDelete(tab)}>
-                      <MaterialCommunityIcons name="delete-outline" size={24} color={theme.onSurfaceVariant} />
-                    </Button>
-                  )}
-                </Pressable>
-              )}
-            </DraggableItem>
-          );
-        }}
-        ListFooterComponent={() => <Inset type="bottom" />}
-      />
+      <Animated.ScrollView ref={scrollRef}>
+        <Text style={styles.help}>Tap a tab to rename it. Drag the handle to reorder.</Text>
+        <Sortable.Grid
+          columns={1}
+          data={tabs}
+          keyExtractor={(tab) => tab.uuid}
+          renderItem={renderTab}
+          customHandle
+          dragActivationDelay={0}
+          activeItemScale={1}
+          inactiveItemOpacity={1}
+          scrollableRef={scrollRef}
+          onDragEnd={({ fromIndex, toIndex }) => {
+            if (fromIndex !== toIndex) moveTab(tabs[fromIndex].uuid, tabs[toIndex].uuid);
+          }}
+        />
+        <Inset type="bottom" />
+      </Animated.ScrollView>
       <NameDialog
         visible={dialog !== null}
         title={dialog?.type === "rename" ? "Rename tab" : "New tab"}
@@ -154,7 +149,6 @@ const getStyles = (theme: Theme) =>
       paddingVertical: 12,
     },
     row: {
-      flex: 1,
       flexDirection: "row",
       alignItems: "center",
       gap: 12,
