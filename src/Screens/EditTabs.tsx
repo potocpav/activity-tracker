@@ -3,6 +3,7 @@ import { Alert, FlatList, Pressable, StyleSheet, Text, View, useWindowDimensions
 import { SafeAreaView } from "react-native-safe-area-context";
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { useSharedValue } from "react-native-reanimated";
+import { GestureDetector } from "react-native-gesture-handler";
 import useStore from "../Model/Store";
 import { ActivityTab, ActivityType } from "../Model/StoreTypes";
 import { Theme, useAppTheme } from "../Model/Theme";
@@ -79,7 +80,7 @@ const EditTabs = ({ navigation }: { navigation: any }) => {
       <FlatList
         data={tabs}
         keyExtractor={(tab) => tab.uuid}
-        ListHeaderComponent={<Text style={styles.help}>Tap a tab to rename it. Long-press and drag to reorder.</Text>}
+        ListHeaderComponent={<Text style={styles.help}>Tap a tab to rename it. Drag the handle to reorder.</Text>}
         renderItem={({ item: tab, index }) => {
           const count = tabActivities[tab.uuid]?.length ?? 0;
           return (
@@ -90,14 +91,20 @@ const EditTabs = ({ navigation }: { navigation: any }) => {
               itemHeight={itemHeight}
               numberOfItems={tabs.length}
               onMove={(from, to) => moveTab(tabs[from].uuid, tabs[to].uuid)}
+              handle
             >
-              {() => (
+              {(dragGesture) => (
                 <Pressable
                   style={styles.row}
                   android_ripple={{ color: theme.elevation3 }}
                   onPress={() => setDialog({ type: "rename", tab })}
                 >
-                  <MaterialCommunityIcons name="drag" size={24} color={theme.onSurfaceVariant} />
+                  {/* The drag starts here at once; the rest of the row renames the tab */}
+                  <GestureDetector gesture={dragGesture}>
+                    <View style={styles.handle} collapsable={false}>
+                      <MaterialCommunityIcons name="drag" size={24} color={theme.onSurfaceVariant} />
+                    </View>
+                  </GestureDetector>
                   <View style={{ flex: 1 }}>
                     <Text numberOfLines={1} style={styles.name}>
                       {tab.name}
@@ -154,6 +161,15 @@ const getStyles = (theme: Theme) =>
       paddingLeft: 12,
       paddingRight: 4,
       backgroundColor: theme.background,
+    },
+    // The full height of the row, from its edge, for an easy grab
+    handle: {
+      alignSelf: "stretch",
+      justifyContent: "center",
+      marginLeft: -12,
+      paddingLeft: 12,
+      paddingRight: 8,
+      marginRight: -8,
     },
     name: {
       color: theme.onSurface,
