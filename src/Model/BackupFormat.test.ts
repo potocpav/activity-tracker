@@ -27,14 +27,17 @@ const climbing: ActivityType = {
   color: 3,
   stats: [
     {
+      uuid: "s1",
       label: "Max",
       value: "max",
       subUnit: null,
       filter: { ...filter, period: { type: "relative", unit: "month", from: 0, to: 0 } },
     },
   ],
-  calendars: [{ label: "Days", value: "max", subUnit: null, filter, colorGroup: "g1" }],
-  graphs: [{ label: "Grades", filter, subUnit: null, graphType: "box", binSize: "month", colorGroup: null }],
+  calendars: [{ uuid: "c1", label: "Days", value: "max", subUnit: null, filter, colorGroup: "g1" }],
+  graphs: [
+    { uuid: "gr1", label: "Grades", filter, subUnit: null, graphType: "box", binSize: "month", colorGroup: null },
+  ],
   dataFilter: {
     ...filter,
     period: { type: "absolute", unit: "day", from: "2026-12-01", to: "2026-12-01" },

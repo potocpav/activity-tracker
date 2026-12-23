@@ -1,4 +1,3 @@
-
 import { replaceDataPoints } from "./MultiEdit";
 import { setDayEndHour } from "./useToday";
 import { create } from "zustand";
@@ -239,7 +238,7 @@ const useStore = create<State>()(
               ...activity,
               calendars: [
                 ...activity.calendars.slice(0, calendarIndex + 1),
-                activity.calendars[calendarIndex],
+                { ...activity.calendars[calendarIndex], uuid: env.newUuid() },
                 ...activity.calendars.slice(calendarIndex + 1),
               ],
             };
@@ -279,7 +278,7 @@ const useStore = create<State>()(
               ...activity,
               graphs: [
                 ...activity.graphs.slice(0, graphIndex + 1),
-                activity.graphs[graphIndex],
+                { ...activity.graphs[graphIndex], uuid: env.newUuid() },
                 ...activity.graphs.slice(graphIndex + 1),
               ],
             };
@@ -313,7 +312,7 @@ const useStore = create<State>()(
               ...activity,
               stats: [
                 ...activity.stats.slice(0, statId + 1),
-                activity.stats[statId],
+                { ...activity.stats[statId], uuid: env.newUuid() },
                 ...activity.stats.slice(statId + 1),
               ],
             };

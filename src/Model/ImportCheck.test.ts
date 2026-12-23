@@ -58,6 +58,29 @@ describe("checkImport", () => {
     assert.deepEqual(checked.activities.a, raw);
   });
 
+  test("gives stats, calendars and graphs without a uuid, or with one used twice, a new one", () => {
+    const stat = { label: "Max", value: "max", subUnit: null, filter: {} };
+    const raw = activity("a", {
+      stats: [{ ...stat, uuid: "s1" }, stat, { ...stat, uuid: "s1" }],
+      calendars: [{ label: "Days", uuid: "c1" }],
+      graphs: [{ label: "Grades" }],
+    });
+    const checked = checkImport([tab], { a: raw }, gen());
+    const a = checked.activities.a;
+    assert.deepEqual(
+      a.stats.map((s) => s.uuid),
+      ["s1", "gen1", "gen2"],
+    );
+    assert.equal(a.calendars[0].uuid, "c1");
+    assert.equal(a.graphs[0].uuid, "gen3");
+    assert.equal(a.stats[1].label, "Max");
+    assert.deepEqual(checked.warnings, [
+      "a: a stat had no uuid; a new one was made.",
+      "a: a stat had a uuid used twice; a new one was made.",
+      "a: a graph had no uuid; a new one was made.",
+    ]);
+  });
+
   test("drops unknown fields, counting repeats", () => {
     const raw = activity("a", {
       emoji: "🧗",

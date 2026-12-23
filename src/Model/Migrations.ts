@@ -23,7 +23,7 @@ const fillMissingUuidsLegacy = (persisted: any) => {
   });
 };
 
-export const version = 47;
+export const version = 48;
 
 export const migrate = (persisted: any, version: number) => {
   if (version < 6) {
@@ -258,6 +258,14 @@ export const migrate = (persisted: any, version: number) => {
   if (version < 47) {
     // Periods are relative or absolute runs of calendar units, instead of a fixed list
     Object.values(persisted.activities as Record<string, any>).forEach(migratePeriods);
+  }
+  if (version < 48) {
+    // Stats, calendars and graphs get uuids, so that they keep their identity when reordered
+    Object.values(persisted.activities as Record<string, any>).forEach((activity: any) => {
+      for (const item of [...(activity.stats ?? []), ...(activity.calendars ?? []), ...(activity.graphs ?? [])]) {
+        item.uuid ??= newUuid();
+      }
+    });
   }
   return persisted;
 };

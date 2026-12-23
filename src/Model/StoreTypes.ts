@@ -176,6 +176,8 @@ export type TagFilter = {
 };
 
 export type Stat = {
+  /** Unique within the activity: the stat keeps it when it is edited or moved */
+  uuid: string;
   label: string;
   value: StatValue;
   subUnit: string | null;
@@ -183,6 +185,8 @@ export type Stat = {
 };
 
 export type CalendarProps = {
+  /** Unique within the activity, as a stat's */
+  uuid: string;
   label: string;
   value: StatValue;
   filter: PointFilter;
@@ -202,6 +206,8 @@ export type BinnableSize = "day" | "week" | "month" | "quarter" | "year";
 export const binSizes: BinSize[] = ["day", "week", "month", "quarter", "year"];
 
 export type GraphProps = {
+  /** Unique within the activity, as a stat's */
+  uuid: string;
   label: string;
   filter: PointFilter;
   subUnit: string | null;

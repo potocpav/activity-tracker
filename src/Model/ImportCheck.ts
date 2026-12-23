@@ -173,6 +173,24 @@ export const checkImport = (
       return group;
     });
 
+    // Stats, calendars and graphs: each with a uuid, unique within the activity
+    const itemUuids = new Set<string>();
+    for (const [field, noun] of [
+      ["stats", "stat"],
+      ["calendars", "calendar"],
+      ["graphs", "graph"],
+    ] as const) {
+      activity[field] = (Array.isArray(activity[field]) ? activity[field] : []).map((item: any) => {
+        if (typeof item?.uuid !== "string" || item.uuid === "" || itemUuids.has(item.uuid)) {
+          const problem = typeof item?.uuid !== "string" || item.uuid === "" ? "no uuid" : "a uuid used twice";
+          fixes.add(`a ${noun} had ${problem}; a new one was made`);
+          item = { ...item, uuid: newUuid() };
+        }
+        itemUuids.add(item.uuid);
+        return item;
+      });
+    }
+
     // Points: known fields, unique uuids, tags that fit the groups
     const seen = new Set<string>();
     const pointFixes = new Warnings();

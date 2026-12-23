@@ -77,10 +77,10 @@ export const FIELDS: Record<string, string> = {
   "activities.*.tagGroups[].uuid": "Unique id; filters and coloring refer to groups by it.",
   "activities.*.tagGroups[].tags": "The group's tags: {uuid, name, color}. Names are unique within the activity.",
   "activities.*.stats":
-    "Numbers shown on the activity screen: {label, value: 'n_days'|'n_points'|'daily_mean'|'sum'|'mean'|'max'|'min'|'last', subUnit, filter: PointFilter & {period}}.",
-  "activities.*.calendars": "Calendars: {label, value (as in stats), subUnit, filter: PointFilter, colorGroup}.",
+    "Numbers shown on the activity screen: {uuid, label, value: 'n_days'|'n_points'|'daily_mean'|'sum'|'mean'|'max'|'min'|'last', subUnit, filter: PointFilter & {period}}.",
+  "activities.*.calendars": "Calendars: {uuid, label, value (as in stats), subUnit, filter: PointFilter, colorGroup}.",
   "activities.*.graphs":
-    "Graphs: {label, filter: PointFilter, subUnit, graphType: 'box'|'bar-count'|'bar-daily-mean'|'bar-sum', binSize: 'point'|'day'|'week'|'month'|'quarter'|'year', colorGroup}.",
+    "Graphs: {uuid, label, filter: PointFilter, subUnit, graphType: 'box'|'bar-count'|'bar-daily-mean'|'bar-sum', binSize: 'point'|'day'|'week'|'month'|'quarter'|'year', colorGroup}.",
   "activities.*.dataFilter":
     "The data list's filter: PointFilter & {period, sort: {key: 'date'|'value', subUnit, direction}}.",
   deletedTabs: "Records of deletions {uuid, deletedAt}, so that restoring an older file does not bring them back.",

@@ -25,6 +25,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { SystemBars } from "../Components/SystemBars";
 import { ButtonRow, CheckButton, CopyButton, DeleteButton } from "../Components/Element";
 import { withActivityLock } from "../Components/LockedActivity";
+import { newUuid } from "../Model/Uuid";
 
 const EditStat = ({ navigation, route }: { navigation: any; route: any }) => {
   const { activityUuid, statId } = route.params;
@@ -52,6 +53,8 @@ const EditStat = ({ navigation, route }: { navigation: any; route: any }) => {
   const [inputFilter, setInputFilter] = React.useState<DataFilter>(filterInput(stat?.filter ?? newStatFilter()));
   // Remounts the filter editor, so that its typed bounds reload
   const [filterKey, setFilterKey] = React.useState(0);
+  // For a stat that isn't there (yet): kept across renders
+  const [fallbackUuid] = React.useState(newUuid);
   const [subUnitMenuVisible, setSubUnitMenuVisible] = React.useState(false);
   const [valueMenuVisible, setValueMenuVisible] = React.useState(false);
 
@@ -76,6 +79,7 @@ const EditStat = ({ navigation, route }: { navigation: any; route: any }) => {
   const dialogStat: Stat | null =
     inputValue !== null
       ? {
+          uuid: stat?.uuid ?? fallbackUuid,
           label: inputLabel,
           value: inputValue,
           subUnit: inputSubUnit,

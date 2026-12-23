@@ -33,17 +33,6 @@ const ActivitySummary = ({
   const palette = useThemePalette();
   const styles = getStyles(theme);
 
-  // Stats have no ids: each is known by its contents, and the count of equal ones before it
-  const statKeys = (() => {
-    const seen = new Map<string, number>();
-    return activity.stats.map((stat) => {
-      const content = JSON.stringify(stat);
-      const n = seen.get(content) ?? 0;
-      seen.set(content, n + 1);
-      return `${content}#${n}`;
-    });
-  })();
-
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   // Scrolls to the revealed item when it reports its position
   const onItemLayout = (kind: Reveal["kind"], index: number) => (event: LayoutChangeEvent) => {
@@ -102,7 +91,7 @@ const ActivitySummary = ({
               >
                 {activity.stats.map((stat: Stat, index: number) => (
                   <Sortable.Touchable
-                    key={statKeys[index]}
+                    key={stat.uuid}
                     onTap={() => {
                       dismissHint("overview_edit_hint");
                       navigation.navigate("EditStat", { activityUuid, statId: index });
@@ -118,15 +107,15 @@ const ActivitySummary = ({
           </Fragment>
 
           <Fragment>
-            {activity.calendars.map((_: CalendarProps, index: number) => (
-              <View key={`calendar-${index}`} onLayout={onItemLayout("calendar", index)}>
+            {activity.calendars.map((calendar: CalendarProps, index: number) => (
+              <View key={calendar.uuid} onLayout={onItemLayout("calendar", index)}>
                 <ActivityCalendar navigation={navigation} activityUuid={activityUuid} calendarIndex={index} />
                 <Divider />
               </View>
             ))}
 
-            {activity.graphs.map((_: GraphProps, index: number) => (
-              <View key={`graph-${index}`} onLayout={onItemLayout("graph", index)}>
+            {activity.graphs.map((graph: GraphProps, index: number) => (
+              <View key={graph.uuid} onLayout={onItemLayout("graph", index)}>
                 <ActivityGraph navigation={navigation} activityUuid={activityUuid} graphIndex={index} />
                 <Divider />
               </View>
