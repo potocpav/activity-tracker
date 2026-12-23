@@ -28,6 +28,8 @@
 - Progressor: a compact layout without the graph for split screen
 - Progressor: a workout left for over an hour starts afresh, instead of showing odd times
 - Smoother screens throughout the app, the Progressor screen in particular, which could lag by seconds
+- Reorder the overview's stats by long-pressing and dragging them; the first one is the one shown in the activity list
+- Drag-and-drop no longer flickers when an item is dropped
 - Period editor: lighter buttons and arrows, and From/To above their pickers
 - In the data list, a day's checkbox selects all its points when only some are selected
 
