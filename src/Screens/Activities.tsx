@@ -559,7 +559,10 @@ const Activities: React.FC<ActivitiesProps> = ({ navigation }) => {
               {visibleActivities.length === 0 ? (
                 <EmptyPagePlaceholder title="No activities" subtext="Tap the + button to create an activity" />
               ) : (
-                <Animated.ScrollView ref={scrollRef} contentContainerStyle={styles.listContainer}>
+                <Animated.ScrollView
+                  ref={scrollRef}
+                  contentContainerStyle={[styles.listContainer, layout === "tiles" && { paddingTop: 8 }]}
+                >
                   {/* Hold a card briefly and drag it to reorder */}
                   <Sortable.Grid
                     // A fresh grid when the layout changes, so that it measures its items anew
