@@ -89,14 +89,17 @@ const EditTabs = ({ navigation }: { navigation: any }) => {
           </Text>
           <Text style={styles.count}>{count === 1 ? "1 activity" : `${count} activities`}</Text>
         </View>
-        {/* The tab's layout, as an indication: the dialog changes it */}
-        <MaterialCommunityIcons
-          name={tabLayouts.find((option) => option.layout === tab.layout)?.icon ?? "view-agenda-outline"}
-          size={20}
-          color={theme.onSurfaceVariant}
-          accessibilityLabel={tab.layout === "tiles" ? "Tiles layout" : "List layout"}
-          style={{ marginRight: tabs.length > 1 ? 0 : 12 }}
-        />
+        {/* The tab's layout: tapping switches between list and tiles (the dialog sets it too) */}
+        <Button onPress={() => setTabLayout(tab.uuid, tab.layout === "tiles" ? "list" : "tiles")}>
+          <MaterialCommunityIcons
+            name={tabLayouts.find((option) => option.layout === tab.layout)?.icon ?? "view-agenda-outline"}
+            size={24}
+            color={theme.onSurfaceVariant}
+            accessibilityLabel={
+              tab.layout === "tiles" ? "Tiles layout, switch to list" : "List layout, switch to tiles"
+            }
+          />
+        </Button>
         {tabs.length > 1 && (
           <Button onPress={() => confirmDelete(tab)}>
             <MaterialCommunityIcons name="delete-outline" size={24} color={theme.onSurfaceVariant} />
@@ -110,7 +113,9 @@ const EditTabs = ({ navigation }: { navigation: any }) => {
     <SafeAreaView style={styles.container} edges={["left", "right"]}>
       <SystemBars style={theme.variant == "light" ? "dark" : "light"} />
       <Animated.ScrollView ref={scrollRef}>
-        <Text style={styles.help}>Tap a tab to rename it or change its layout. Drag the handle to reorder.</Text>
+        <Text style={styles.help}>
+          Tap a tab to rename it. Tap the layout icon to switch between a list and tiles. Drag the handle to reorder.
+        </Text>
         <Sortable.Grid
           columns={1}
           data={tabs}

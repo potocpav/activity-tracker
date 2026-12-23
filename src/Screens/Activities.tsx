@@ -263,7 +263,12 @@ const ActivityCard = ({
         cardStyle,
         { height, borderTopColor: color },
         theme.black
-          ? { borderWidth: 1, borderTopWidth: 4, borderColor: theme.outlineVariant, borderTopColor: color }
+          ? {
+              borderWidth: StyleSheet.hairlineWidth,
+              borderTopWidth: 4,
+              borderColor: theme.outlineVariant,
+              borderTopColor: color,
+            }
           : null,
         selectedBorder,
       ]}
