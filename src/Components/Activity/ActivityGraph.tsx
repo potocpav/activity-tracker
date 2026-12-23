@@ -423,7 +423,7 @@ const SelectionBox = ({
               paddingTop: 8,
               paddingRight: 8,
               gap: 6,
-              borderTopWidth: 1,
+              borderTopWidth: StyleSheet.hairlineWidth,
               borderColor: theme.outlineVariant,
             }}
           >
