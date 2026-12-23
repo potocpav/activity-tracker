@@ -1,5 +1,14 @@
 import React, { ComponentRef, Fragment, useRef, useState } from "react";
-import { View, Text, Platform, useWindowDimensions, FlatList, LayoutChangeEvent, LayoutRectangle } from "react-native";
+import {
+  View,
+  Text,
+  Platform,
+  useWindowDimensions,
+  FlatList,
+  LayoutChangeEvent,
+  LayoutRectangle,
+  PixelRatio,
+} from "react-native";
 import { Canvas, matchFont, Text as SkiaText, vec, Line } from "@shopify/react-native-skia";
 import { SubUnit } from "../../Model/StoreTypes";
 import { renderShortFormValue } from "../../Model/Unit";
@@ -147,10 +156,14 @@ const FlatListChart = ({
   const maxTickLabelWidth = Math.max(...majorTickLabels.map((label) => font.measureText(label).width));
 
   const yLabelPadding = 5;
-  const yAxisWidth = maxTickLabelWidth + yLabelPadding;
+  // Whole pixels, for the plot's left edge and each bar's cell: a cell's background (a
+  // selection's band) otherwise lands half a pixel off its neighbor's, overlapping on one
+  // side and leaving a hairline gap on the other
+  const pixel = 1 / PixelRatio.get();
+  const yAxisWidth = Math.ceil((maxTickLabelWidth + yLabelPadding) / pixel) * pixel;
   const viewportWidth = (size?.width ?? 0) - yAxisWidth;
   // make viewportWidth a multiple of binWidth
-  const binWidth = viewportWidth / Math.round(viewportWidth / targetBinWidth);
+  const binWidth = Math.floor(viewportWidth / Math.round(viewportWidth / targetBinWidth) / pixel) * pixel;
 
   // Memoized by the React Compiler (manual memoization here kept it from this component)
   const yMin = yRange.min;

@@ -535,13 +535,19 @@ const RegressionLine = ({
   // dashes, each a quarter of it, so the dashes run on evenly from cell to cell
   const dy = (y1 - y0) / 2;
   const length = Math.hypot(view.width, dy);
+  // Placed by its transform alone: layout rounds each cell's piece to whole pixels on its
+  // own, which set neighboring pieces a pixel apart, while a transform keeps the fraction
   const line = {
     position: "absolute" as const,
-    left: (view.width - length) / 2,
-    top: (y0 + y1) / 2 - 1,
+    left: 0,
+    top: 0,
     width: length,
     height: 2,
-    transform: [{ rotate: `${Math.atan2(dy, view.width)}rad` }],
+    transform: [
+      { translateX: (view.width - length) / 2 },
+      { translateY: (y0 + y1) / 2 - 1 },
+      { rotate: `${Math.atan2(dy, view.width)}rad` },
+    ],
   };
   const dash = (left: number) => ({
     position: "absolute" as const,
