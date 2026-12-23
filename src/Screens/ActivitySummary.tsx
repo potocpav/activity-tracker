@@ -1,4 +1,4 @@
-import React, { Fragment, useEffect, useRef } from "react";
+import React, { Fragment, useEffect, useLayoutEffect, useRef } from "react";
 import { LayoutChangeEvent, ScrollView, StyleSheet, Text, View } from "react-native";
 import type { Reveal } from "../Components/FilterActions";
 import useStore from "../Model/Store";
@@ -8,7 +8,9 @@ import ActivityGraph from "../Components/Activity/ActivityGraph";
 import ActivityCalendar from "../Components/Activity/ActivityCalendar";
 import StatView from "../Components/StatView";
 import { useAppTheme, useThemePalette } from "../Model/Theme";
-import Animated, { LinearTransition } from "react-native-reanimated";
+import Animated, { LinearTransition, useSharedValue } from "react-native-reanimated";
+import DraggableGridItem, { GridCenter } from "../Components/DraggableGridItem";
+import { DragState } from "../Components/DraggableItem";
 import Hint from "../Components/Hint";
 import DraftNotes from "../Components/DraftNotes";
 import { Divider } from "../Components/Element";
@@ -28,9 +30,18 @@ const ActivitySummary = ({
 }) => {
   const activity: ActivityType = useStore((state: State) => state.activities[activityUuid]);
   const dismissHint = useStore((state: any) => state.dismissHint);
+  const moveActivityStat = useStore((state: any) => state.moveActivityStat);
   const theme = useAppTheme(activity.color);
   const palette = useThemePalette();
   const styles = getStyles(theme);
+
+  // Stats are reordered by long-pressing and dragging them
+  const statDrag = useSharedValue<DragState | null>(null);
+  const statCenters = useSharedValue<GridCenter[]>([]);
+  // Once the reordered stats are committed, end the drop, before the stats move back
+  useLayoutEffect(() => {
+    statDrag.set(null);
+  }, [activity.stats, statDrag]);
 
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   // Scrolls to the revealed item when it reports its position
@@ -80,16 +91,28 @@ const ActivitySummary = ({
               </View>
               <Animated.View layout={LinearTransition} style={styles.statsContainer}>
                 {activity.stats.map((stat: Stat, index: number) => (
-                  <StatView
+                  <DraggableGridItem
                     key={index}
-                    stat={stat}
-                    activity={activity}
-                    onPress={() => {
-                      dismissHint("overview_edit_hint");
-                      navigation.navigate("EditStat", { activityUuid, statId: index });
-                    }}
-                    sharedTransitionTag={index == 0 ? "tag" : undefined}
-                  />
+                    dragState={statDrag}
+                    centers={statCenters}
+                    index={index}
+                    itemKey={String(index)}
+                    numberOfItems={activity.stats.length}
+                    onMove={(from, to) => moveActivityStat(activityUuid, from, to)}
+                  >
+                    {(dragGesture) => (
+                      <StatView
+                        stat={stat}
+                        activity={activity}
+                        onPress={() => {
+                          dismissHint("overview_edit_hint");
+                          navigation.navigate("EditStat", { activityUuid, statId: index });
+                        }}
+                        sharedTransitionTag={index == 0 ? "tag" : undefined}
+                        dragGesture={dragGesture}
+                      />
+                    )}
+                  </DraggableGridItem>
                 ))}
               </Animated.View>
               {activity.dataPoints.length > 20 && activity.stats.length > 0 && <Hint hint="overview_edit_hint" />}

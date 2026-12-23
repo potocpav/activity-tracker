@@ -321,6 +321,18 @@ const useStore = create<State>()(
         );
       },
 
+      // Moves stat `from` to position `to`, shifting the ones in between
+      moveActivityStat: (activityUuid: string, from: number, to: number) => {
+        set((state: any) =>
+          mapActivity(state, activityUuid, (activity: ActivityType) => {
+            const stats = [...activity.stats];
+            const [stat] = stats.splice(from, 1);
+            stats.splice(to, 0, stat);
+            return { ...activity, stats };
+          }),
+        );
+      },
+
       deleteActivityStat: (activityUuid: string, statId: number) => {
         set((state: any) =>
           mapActivity(state, activityUuid, (activity: ActivityType) => {

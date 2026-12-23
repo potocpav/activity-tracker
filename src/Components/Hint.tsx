@@ -40,7 +40,10 @@ const hintInfo = (hint: HintType) => {
       };
     case "overview_edit_hint":
       return {
-        text: ["You can edit overview stats by clicking them.", "First stat is shown in the activity list."],
+        text: [
+          "You can edit overview stats by clicking them, and reorder them by long-pressing and dragging.",
+          "First stat is shown in the activity list.",
+        ],
         arrowPos: 0.5,
       };
     case "reorder_activities":

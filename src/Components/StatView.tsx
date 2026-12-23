@@ -1,5 +1,6 @@
 import React from "react";
-import { Text, View, Pressable, StyleSheet } from "react-native";
+import { Text, View, StyleSheet } from "react-native";
+import { PanGesture, Pressable } from "react-native-gesture-handler";
 import { ActivityType, Stat } from "../Model/StoreTypes";
 import { renderStatValue } from "../Model/Activity";
 import useStore from "../Model/Store";
@@ -11,11 +12,14 @@ const StatView = ({
   activity,
   onPress,
   sharedTransitionTag,
+  dragGesture,
 }: {
   stat: Stat;
   activity: ActivityType;
   onPress: () => void;
   sharedTransitionTag?: string;
+  // The stat's drag-to-reorder gesture: the press must not block it
+  dragGesture?: PanGesture;
 }) => {
   const theme = useAppTheme(activity.color);
   const weekStart = useStore((state: any) => state.weekStart);
@@ -25,6 +29,7 @@ const StatView = ({
     <Animated.View layout={LinearTransition} style={styles.container} entering={FadeIn} exiting={FadeOut}>
       <Pressable
         onPress={onPress}
+        simultaneousWith={dragGesture}
         style={({ pressed }) => [
           {
             flexDirection: "row",
