@@ -365,14 +365,15 @@ const SelectionBox = ({
       entering={FadeIn.duration(150)}
       exiting={FadeOut.duration(150)}
       // The card on a band of the page's background, spanning the screen's width (past
-      // the graph's 4 px inset), which sets it off from whatever it covers
+      // the graph's 4 px inset) and 8 px above and below it, which sets it off from whatever
+      // it covers
       style={{
         position: "absolute",
         left: -4,
         right: -4,
         bottom: 0,
         paddingHorizontal: 4,
-        paddingVertical: 4,
+        paddingVertical: 8,
         backgroundColor: theme.background,
       }}
     >
