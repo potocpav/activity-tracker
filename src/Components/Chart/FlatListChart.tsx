@@ -345,10 +345,9 @@ export const BarChart = ({
   // Each part reaches from zero to where it ends, and the inner ones are drawn over the
   // outer: separate parts meeting at fractional pixels showed hairline gaps between them.
   // The bar rounds the outer end
-  let to = 0;
   const partViews = parts
     ?.map((segment, i) => {
-      to += segment.share * value;
+      const to = parts.slice(0, i + 1).reduce((sum, part) => sum + part.share, 0) * value;
       const part = rect(0, zeroPx - bar.top, view.yToPx(to) - bar.top, barWidth);
       return <View key={i} style={[part, { backgroundColor: segment.color }]} />;
     })
