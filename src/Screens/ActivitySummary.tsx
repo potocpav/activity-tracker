@@ -54,7 +54,7 @@ const ActivitySummary = ({
     <View style={styles.container}>
       <ScrollView ref={scrollRef}>
         <SafeAreaView edges={["left", "right", "bottom"]}>
-          <Fragment>
+          {(activity.description || activity.tagGroups.length > 0) && (
             <View style={styles.header}>
               {activity.description && (
                 <View key="activity-description" style={styles.activityInfo}>
@@ -68,7 +68,7 @@ const ActivitySummary = ({
                 </View>
               )}
             </View>
-          </Fragment>
+          )}
 
           <DraftNotes activity={activity} navigation={navigation} theme={theme} />
 
@@ -132,22 +132,24 @@ const getStyles = (theme: any) =>
     container: {
       flex: 1,
     },
+    // A flat card, like the data list's: in the black theme an outline, as its fill is black
     header: {
-      backgroundColor: theme.elevation1,
-      elevation: 2,
-      marginHorizontal: 4,
-      borderBottomLeftRadius: 4,
-      borderBottomRightRadius: 4,
+      backgroundColor: theme.black ? theme.background : theme.elevation2,
+      borderWidth: theme.black ? 1 : 0,
+      borderColor: theme.outlineVariant,
+      borderRadius: 12,
+      marginHorizontal: 8,
+      marginTop: 8,
+      paddingHorizontal: 12,
+      paddingVertical: 12,
+      gap: 10,
     },
-    activityInfo: {
-      padding: 15,
-    },
+    activityInfo: {},
     activityDescription: {
       fontSize: 16,
       color: theme.onSurface,
     },
     tagsRow: {
-      padding: 10,
       flexDirection: "row",
       alignItems: "flex-start",
       justifyContent: "flex-start",
