@@ -21,7 +21,7 @@ import { periodLabel } from "../Model/Period";
 import { RenderTags } from "../Components/Tags";
 import { renderLongFormValue } from "../Model/Unit";
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
-import { useThemePalette } from "../Model/Theme";
+import { useThemePalette, withAlpha } from "../Model/Theme";
 import { useAppTheme } from "../Model/Theme";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { SystemBars } from "../Components/SystemBars";
@@ -58,6 +58,8 @@ export const DataPointContainer = (props: {
   onPress?: () => void;
   onLongPress?: () => void;
   selected: boolean;
+  // In selection mode a card shows a circle, filled and checked when it is selected
+  selectMode?: boolean;
   enableSwipeToDelete: boolean;
   style?: any;
   theme: any;
@@ -115,31 +117,42 @@ export const DataPointContainer = (props: {
     transform: [{ translateX: position.value }],
   }));
 
+  const theme = props.theme;
+  // A selected card is outlined and tinted in the activity's color. In the black theme
+  // every card has an outline, as its fill is the background's
+  const borderWidth = props.selected ? 2 : theme.black ? 1 : 0;
   const pressableChildren = (
     <Pressable
       onPress={props.onPress}
       onLongPress={props.onLongPress}
-      android_ripple={{ color: props.theme.primary, foreground: true }}
+      android_ripple={{ color: theme.primary, foreground: true }}
       style={[
         {
-          padding: 6,
+          paddingVertical: 10 - borderWidth,
+          paddingHorizontal: 12 - borderWidth,
           backgroundColor: props.selected
-            ? props.theme.black
-              ? props.theme.elevation2
-              : props.theme.elevation3
-            : props.theme.black
-              ? props.theme.background
-              : props.theme.elevation2,
-          margin: 4,
-          borderRadius: 15,
-          elevation: 2,
-          borderWidth: StyleSheet.hairlineWidth,
-          borderColor: props.selected ? props.theme.primary : props.theme.black ? props.theme.outline : "transparent",
+            ? withAlpha(theme.primary, theme.variant === "light" ? 0.12 : 0.16)
+            : theme.black
+              ? theme.background
+              : theme.elevation2,
+          marginHorizontal: 8,
+          marginVertical: 4,
+          borderRadius: 12,
+          overflow: "hidden",
+          borderWidth,
+          borderColor: props.selected ? theme.primary : theme.outlineVariant,
         },
         props.style,
       ]}
     >
-      {props.children}
+      {props.selectMode ? (
+        <View style={{ flexDirection: "row", gap: 12, alignItems: "center" }}>
+          <SelectionMark selected={props.selected} theme={theme} />
+          <View style={{ flex: 1, minWidth: 0 }}>{props.children}</View>
+        </View>
+      ) : (
+        props.children
+      )}
     </Pressable>
   );
 
@@ -156,6 +169,32 @@ export const DataPointContainer = (props: {
   }
 };
 
+const SelectionMark = ({ selected, theme }: { selected: boolean; theme: any }) =>
+  selected ? (
+    <View
+      accessibilityLabel="Selected"
+      style={{
+        width: 24,
+        height: 24,
+        borderRadius: 12,
+        backgroundColor: theme.primary,
+        alignItems: "center",
+        justifyContent: "center",
+      }}
+    >
+      <MaterialCommunityIcons
+        name="check-bold"
+        size={16}
+        color={theme.variant === "light" ? "#FFFFFF" : theme.background}
+      />
+    </View>
+  ) : (
+    <View
+      accessibilityLabel="Not selected"
+      style={{ width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: theme.onSurfaceVariant }}
+    />
+  );
+
 export const DataPointCardMultiContainer = (props: {
   children: React.ReactNode[];
   tags: ReactElement<any, any> | undefined;
@@ -166,6 +205,7 @@ export const DataPointCardMultiContainer = (props: {
   onLongPress?: () => void;
   style?: any;
   selected: boolean;
+  selectMode: boolean;
   enableSwipeToDelete: boolean;
 }) => {
   return (
@@ -176,6 +216,7 @@ export const DataPointCardMultiContainer = (props: {
       theme={props.theme}
       style={props.style}
       selected={props.selected}
+      selectMode={props.selectMode}
       enableSwipeToDelete={props.enableSwipeToDelete}
     >
       <View style={{ gap: 4 }}>
@@ -212,6 +253,7 @@ export const DataPointCardSingleContainer = (props: {
   onDelete?: () => void;
   style?: any;
   selected: boolean;
+  selectMode: boolean;
   enableSwipeToDelete: boolean;
 }) => {
   return (
@@ -222,6 +264,7 @@ export const DataPointCardSingleContainer = (props: {
       theme={props.theme}
       style={props.style}
       selected={props.selected}
+      selectMode={props.selectMode}
       enableSwipeToDelete={props.enableSwipeToDelete}
     >
       <View style={{ flexDirection: "row", gap: 6, alignItems: "flex-start", justifyContent: "space-between" }}>
@@ -258,16 +301,14 @@ export const DataPointCardSingleContainer = (props: {
 export const LabeledValue = (props: { label: string; children: React.ReactNode; theme: any }) => {
   return (
     <View key={props.label} style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
-      <View style={{ padding: 2 }}>
-        <Text style={{ color: props.theme.onSurface, fontSize: 12, textAlign: "center" }}>{props.label}</Text>
-      </View>
-      <View style={{ padding: 2, paddingBottom: 4 }}>{props.children}</View>
+      {props.children}
+      <Text style={{ color: props.theme.onSurfaceVariant, fontSize: 12, textAlign: "center" }}>{props.label}</Text>
     </View>
   );
 };
 
 export const TextValue = (props: { children: string; theme: any }) => {
-  return <Text style={{ color: props.theme.onSurface, fontSize: 20, fontWeight: "bold" }}>{props.children}</Text>;
+  return <Text style={{ color: props.theme.onSurface, fontSize: 20, fontWeight: "500" }}>{props.children}</Text>;
 };
 
 export const DataPointCard = ({
@@ -336,6 +377,7 @@ export const DataPointCard = ({
       note={note}
       theme={theme}
       selected={isSelected}
+      selectMode={selectModeActive}
       enableSwipeToDelete={enableSwipeToDelete}
     >
       <LabeledValue label="Value" theme={theme}>
@@ -378,6 +420,7 @@ export const DataPointCard = ({
         note={note}
         theme={theme}
         selected={isSelected}
+        selectMode={selectModeActive}
         enableSwipeToDelete={enableSwipeToDelete}
       >
         {renderedValues}
@@ -398,33 +441,34 @@ export const DataPointCard = ({
 const DataPointSectionHeader = ({
   date,
   toggleStatus,
+  selectMode,
   uuids,
   theme,
   toggleSelection,
 }: {
   date: ISODate;
   toggleStatus: "none" | "some" | "all";
+  selectMode: boolean;
   uuids: string[];
   theme: any;
   toggleSelection: (uuids: string[]) => void;
 }) => {
-  let toggleIcon: keyof typeof MaterialCommunityIcons.glyphMap;
-  if (toggleStatus === "none") {
-    toggleIcon = "circle-small";
-  } else if (toggleStatus === "all") {
-    toggleIcon = "checkbox-intermediate";
-  } else {
-    toggleIcon = "checkbox-intermediate-variant";
-  }
+  // In selection mode, a checkbox for the whole day: empty, partly or fully selected
+  const toggleIcon: keyof typeof MaterialCommunityIcons.glyphMap =
+    toggleStatus === "all" ? "checkbox-marked" : toggleStatus === "some" ? "minus-box" : "checkbox-blank-outline";
   const styles = getStyles(theme);
   return (
     <View style={styles.sectionHeader}>
-      <Text style={{ color: theme.onSurface }}>{formatDate(dayFromISO(date))}</Text>
-      <Button onPress={() => toggleSelection(uuids)} style={{ paddingVertical: 0, height: 25 }}>
-        {toggleStatus === "none" ? (
-          <></>
+      <Text style={styles.sectionDate}>{formatDate(dayFromISO(date))}</Text>
+      <Button onPress={() => toggleSelection(uuids)} style={{ paddingVertical: 0, height: 26 }}>
+        {selectMode ? (
+          <MaterialCommunityIcons
+            name={toggleIcon}
+            size={24}
+            color={toggleStatus === "none" ? theme.onSurfaceVariant : theme.primary}
+          />
         ) : (
-          <MaterialCommunityIcons name={toggleIcon} size={24} color={theme.onSurface} />
+          <></>
         )}
       </Button>
     </View>
@@ -658,6 +702,7 @@ const ActivityData = ({ navigation, route }: ActivityDataProps) => {
             <DataPointSectionHeader
               date={date as ISODate}
               toggleStatus={toggleStatus}
+              selectMode={selectModeActive}
               uuids={data.map((item: any) => item.dataPoint.uuid)}
               theme={theme}
               toggleSelection={toggleSelection}
@@ -691,10 +736,19 @@ const getStyles = (theme: any) =>
       backgroundColor: theme.background,
     },
     sectionHeader: {
-      paddingLeft: 5,
+      // Lined up with the cards' contents
+      paddingLeft: 20,
+      paddingTop: 8,
+      paddingBottom: 2,
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "space-between",
+    },
+    sectionDate: {
+      color: theme.onSurfaceVariant,
+      fontSize: 13,
+      fontWeight: "500",
+      letterSpacing: 0.2,
     },
     headerMenu: {
       paddingHorizontal: 10,

@@ -24,6 +24,7 @@
 
 #### Minor
 
+- Data list: flatter cards without shadows, the value above its name, quieter day headers, and selection that is hard to miss: a check on each selected point and a tinted, outlined card
 - Progressor: Tare works while recording; the screen stays on while recording; recording pauses when the app goes to the background
 - Progressor: the Rest timer turns into a Pull timer during a pull, and the next rep shows on one line with its tags and, during a pull, its average weight
 - Progressor: a compact layout without the graph for split screen
