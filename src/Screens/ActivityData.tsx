@@ -147,8 +147,8 @@ export const DataPointContainer = (props: {
     >
       {props.selectMode ? (
         <View style={{ flexDirection: "row", gap: 12, alignItems: "center" }}>
-          <SelectionMark selected={props.selected} theme={theme} />
           <View style={{ flex: 1, minWidth: 0 }}>{props.children}</View>
+          <SelectionMark selected={props.selected} theme={theme} />
         </View>
       ) : (
         props.children
@@ -647,7 +647,7 @@ const ActivityData = ({ navigation, route }: ActivityDataProps) => {
           <Button
             onPress={() => setSelectedPointUuids(filteredDataPoints.map(([_, i]) => activity.dataPoints[i].uuid))}
           >
-            <MaterialCommunityIcons name="checkbox-intermediate-variant" size={24} color={theme.onHeader} />
+            <MaterialCommunityIcons name="minus-box" size={24} color={theme.onHeader} />
           </Button>
         )}
         <Button onPress={() => setSelectedPointUuids([])}>
