@@ -132,11 +132,9 @@ const getStyles = (theme: any) =>
     container: {
       flex: 1,
     },
-    // A flat card, like the data list's: in the black theme an outline, as its fill is black
+    // A flat card, like the data list's; in the black theme it has no outline
     header: {
       backgroundColor: theme.black ? theme.background : theme.elevation2,
-      borderWidth: theme.black ? 1 : 0,
-      borderColor: theme.outlineVariant,
       borderRadius: 12,
       marginHorizontal: 8,
       marginTop: 8,
