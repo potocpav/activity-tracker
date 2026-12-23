@@ -1,7 +1,7 @@
 import React from "react";
 import { StyleSheet, View } from "react-native";
 import SmallDialog from "./SmallDialog";
-import { ButtonRow, CheckButton, CopyButton, DeleteButton } from "./Element";
+import { ButtonRow, CheckButton, DeleteButton } from "./Element";
 import TextField from "./TextField";
 
 // Shared "rename this thing" dialog behind the graph and calendar headers: a name
@@ -15,7 +15,6 @@ interface RenameDialogProps {
   nameInput: string;
   onChangeName: (name: string) => void;
   onDelete?: () => void;
-  onClone: () => void;
   onConfirm: () => void;
   theme: any;
 }
@@ -27,7 +26,6 @@ const RenameDialog: React.FC<RenameDialogProps> = ({
   nameInput,
   onChangeName,
   onDelete,
-  onClone,
   onConfirm,
   theme,
 }) => (
@@ -36,7 +34,6 @@ const RenameDialog: React.FC<RenameDialogProps> = ({
     <SmallDialog.Actions>
       <ButtonRow>
         {onDelete !== undefined && <DeleteButton onPress={onDelete} color={theme.onSurface} />}
-        <CopyButton onPress={onClone} color={theme.onSurface} />
         <CheckButton onPress={onConfirm} color={theme.onSurface} />
       </ButtonRow>
     </SmallDialog.Actions>

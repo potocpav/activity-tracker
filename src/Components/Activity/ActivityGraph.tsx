@@ -35,7 +35,7 @@ import FlatListChart, { BarChart, BoxChart, barBoundingBox, ViewDimensions } fro
 import Animated, { FadeInUp, FadeOutUp } from "react-native-reanimated";
 import { renderLongFormValue, isSummable } from "../../Model/Unit";
 import { Canvas, Line, vec } from "@shopify/react-native-skia";
-import { ChevronDownIcon, ButtonRow, Button } from "../Element";
+import { ChevronDownIcon, Button, CopyButton } from "../Element";
 import { useToday } from "../../Model/useToday";
 
 const ActivityGraph = ({
@@ -135,11 +135,18 @@ const ActivityGraph = ({
 
   return (
     <View style={styles.container}>
-      <ButtonRow>
+      <View style={styles.titleRow}>
         <Button onPress={() => setGraphDialogVisible(true)}>
           <Text style={styles.headerText}>{graph.label}</Text>
         </Button>
-      </ButtonRow>
+        <CopyButton
+          onPress={() => {
+            cloneActivityGraph(activityUuid, graphIndex);
+            ToastAndroid.show("Graph duplicated", ToastAndroid.SHORT);
+          }}
+          color={theme.onSurfaceVariant}
+        />
+      </View>
       <View key="activityGraph">
         <ActivityChart
           key={`activityChart-${graph.binSize}`}
@@ -238,11 +245,6 @@ const ActivityGraph = ({
               }
             : undefined
         }
-        onClone={() => {
-          cloneActivityGraph(activityUuid, graphIndex);
-          setGraphDialogVisible(false);
-          ToastAndroid.show("Graph cloned", ToastAndroid.SHORT);
-        }}
         onConfirm={() => {
           setActivityGraph(activityUuid, graphIndex, { ...graph, label: graphDialogNameInput });
           setGraphDialogVisible(false);
@@ -703,6 +705,11 @@ const ActivityChart = ({
 
 const getStyles = (theme: any) =>
   StyleSheet.create({
+    titleRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+    },
     container: {
       flex: 1,
       marginVertical: 15,

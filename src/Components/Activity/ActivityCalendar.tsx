@@ -11,7 +11,7 @@ import { useAppTheme, useThemePalette } from "../../Model/Theme";
 import { ColorLegend, ColoringButton } from "../TagColoring";
 import Hint from "../Hint";
 import RenameDialog from "../RenameDialog";
-import { Button, ButtonRow } from "../Element";
+import { Button, CopyButton } from "../Element";
 
 type ActivityCalendarProps = {
   navigation: any;
@@ -46,7 +46,7 @@ const ActivityCalendar = ({ navigation, activityUuid, calendarIndex }: ActivityC
 
   return (
     <View style={styles.container}>
-      <ButtonRow>
+      <View style={styles.titleRow}>
         <Button
           onPress={() => {
             setCalendarDialogVisible(true);
@@ -55,7 +55,14 @@ const ActivityCalendar = ({ navigation, activityUuid, calendarIndex }: ActivityC
         >
           <Text style={styles.headerText}>{calendar.label}</Text>
         </Button>
-      </ButtonRow>
+        <CopyButton
+          onPress={() => {
+            cloneActivityCalendar(activityUuid, calendarIndex);
+            ToastAndroid.show("Calendar duplicated", ToastAndroid.SHORT);
+          }}
+          color={theme.onSurfaceVariant}
+        />
+      </View>
       <View style={{ marginVertical: 5 }}>
         {calendarIndex === 0 && activity.dataPoints.length > 20 && <Hint hint="rename_calendar" />}
         <Calendar navigation={navigation} activityUuid={activityUuid} calendarIndex={calendarIndex} />
@@ -116,11 +123,6 @@ const ActivityCalendar = ({ navigation, activityUuid, calendarIndex }: ActivityC
               }
             : undefined
         }
-        onClone={() => {
-          cloneActivityCalendar(activityUuid, calendarIndex);
-          setCalendarDialogVisible(false);
-          ToastAndroid.show("Calendar cloned", ToastAndroid.SHORT);
-        }}
         onConfirm={() => {
           setActivityCalendar(activityUuid, calendarIndex, { ...calendar, label: calendarDialogNameInput });
           setCalendarDialogVisible(false);
@@ -133,6 +135,11 @@ const ActivityCalendar = ({ navigation, activityUuid, calendarIndex }: ActivityC
 
 const getStyles = (theme: any) =>
   StyleSheet.create({
+    titleRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+    },
     container: {
       flex: 1,
       marginVertical: 15,
