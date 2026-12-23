@@ -2,7 +2,6 @@
 
 - [ ] Persistent timers as notifications
   - [ ] Show running timers on activity screen
-- [ ] Optimize for tablets
 - [ ] Automatic backups
 - [ ] Minor features
   - [ ] Remember last tags for each activity
@@ -12,18 +11,18 @@
 
 # Changelog
 
-### 4.2.0 (In Progress)
+### 4.2.0 (2026-12-23)
 
 #### Major
 
+- **Tiles layout per tab**: in Edit Tabs, tap a tab to show its activities as a list or as tiles. A tile shows the first stat and which of the last 7 days have a point. List cards lose their shadow and get rounder corners
 - **Edit several data points at once**: select them in the data list and tap the pencil. Tick the fields to change on all of them; the rest stay as they are
 - **Progressor connects by itself**: once connected, the Progressor screen reconnects to your device whenever it is nearby, and shows whether it is connected. Connect Device lists your devices (with battery, Disconnect and Forget) and the ones nearby. Recording starts reliably, and losing the device mid-recording says so
-- **Alternate tags after each pull**: for Progressor activities, pick a tag group (say Left → Right) and the selected tag moves on to the next one after every pull
 - **Clearer Progressor graph**: each pull is a shaded band with its average weight and length, the current pull is highlighted once it's long enough to count, and the scale adapts smoothly from under a kilo to a hundred, with your minimum pull weight as a dashed line
-- **Tiles layout per tab**: in Edit Tabs, tap a tab to show its activities as a list or as tiles. A tile shows the first stat and which of the last 7 days have a point. List cards lose their shadow and get rounder corners
 
 #### Minor
 
+- **Alternate tags after each pull**: for Progressor activities, pick a tag group (say Left → Right) and the selected tag moves on to the next one after every pull
 - Data list: flatter cards without shadows, the value above its name, quieter day headers, and selection that is hard to miss: a check on each selected point and a tinted, outlined card
 - Progressor: Tare works while recording; the screen stays on while recording; recording pauses when the app goes to the background
 - Progressor: the Rest timer turns into a Pull timer during a pull, and the next rep shows on one line with its tags and, during a pull, its average weight
