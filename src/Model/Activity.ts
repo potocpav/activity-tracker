@@ -351,6 +351,22 @@ export const valueToLabel = (value: StatValue): string => {
   }
 };
 
+/**
+ * Two days as a range for the user, as "9 Nov – 20 Dec", in their locale. The year shows
+ * when the range leaves this year; one day stands alone.
+ */
+export const formatDayRange = (from: D.Day, to: D.Day, today: D.Day) => {
+  const year = (day: D.Day) => D.dayParts(day)?.year;
+  const withYear = year(from) !== year(today) || year(to) !== year(today);
+  const format = (day: D.Day) =>
+    D.toDate(day)!.toLocaleDateString(locale, {
+      month: "short",
+      day: "numeric",
+      year: withYear ? "numeric" : undefined,
+    });
+  return D.compare(from, to) === 0 ? format(from) : `${format(from)} – ${format(to)}`;
+};
+
 /** A day written out for the user, in their locale. One of the few places a `Date` is still the right tool. */
 export const formatDate = (day: D.Day) => {
   return D.toDate(day)!.toLocaleDateString(locale, { year: "numeric", month: "short", day: "numeric" });

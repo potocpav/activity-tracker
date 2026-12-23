@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import React, { Fragment, useContext, useRef, useState, useMemo } from "react";
 import { View, Text, useWindowDimensions, StyleSheet, ToastAndroid, Pressable } from "react-native";
 import Menu from "../Menu";
 import useStore from "../../Model/Store";
@@ -21,7 +21,9 @@ import {
 } from "../../Model/StoreTypes";
 import { colorHowOfGraph, colorShares } from "../../Model/Coloring";
 import { ColorLegend, ColoringButton, shareColor } from "../TagColoring";
-import { binStart, binTimeSeries } from "../../Model/Activity";
+import { binStart, binTimeSeries, formatDayRange } from "../../Model/Activity";
+import { summarizeSelection, type SelectionSummary } from "../../Model/GraphSelection";
+import { RevealContext } from "../../Model/Reveal";
 import { extractValue, isPointFilterActive, listFilterOf } from "../../Model/Filter";
 import { selectionPeriod } from "../../Model/Period";
 import { FilterButton } from "../FilterLabel";
@@ -30,9 +32,9 @@ import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import SubUnitMenu from "../SubUnitMenu";
 import DropdownMenu from "../DropdownMenu";
 import RenameDialog from "../RenameDialog";
-import { useAppTheme, useThemePalette, FUTURE_OPACITY } from "../../Model/Theme";
+import { useAppTheme, useThemePalette, withAlpha, FUTURE_OPACITY } from "../../Model/Theme";
 import FlatListChart, { BarChart, BoxChart, barBoundingBox, ViewDimensions } from "../Chart/FlatListChart";
-import Animated, { FadeInUp, FadeOutUp } from "react-native-reanimated";
+import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 import { renderLongFormValue, isSummable } from "../../Model/Unit";
 import { ChevronDownIcon, Button, CopyButton } from "../Element";
 import { useToday } from "../../Model/useToday";
@@ -134,18 +136,6 @@ const ActivityGraph = ({
 
   return (
     <View style={styles.container}>
-      <View style={styles.titleRow}>
-        <Button onPress={() => setGraphDialogVisible(true)}>
-          <Text style={styles.headerText}>{graph.label}</Text>
-        </Button>
-        <CopyButton
-          onPress={() => {
-            cloneActivityGraph(activityUuid, graphIndex);
-            ToastAndroid.show("Graph duplicated", ToastAndroid.SHORT);
-          }}
-          color={theme.onSurfaceVariant}
-        />
-      </View>
       <View key="activityGraph">
         <ActivityChart
           key={`activityChart-${graph.binSize}`}
@@ -156,6 +146,20 @@ const ActivityGraph = ({
           tagGroups={activity.tagGroups}
           weekStart={weekStart}
           theme={theme}
+          title={
+            <View style={styles.titleRow}>
+              <Button onPress={() => setGraphDialogVisible(true)}>
+                <Text style={styles.headerText}>{graph.label}</Text>
+              </Button>
+              <CopyButton
+                onPress={() => {
+                  cloneActivityGraph(activityUuid, graphIndex);
+                  ToastAndroid.show("Graph duplicated", ToastAndroid.SHORT);
+                }}
+                color={theme.onSurfaceVariant}
+              />
+            </View>
+          }
           onShowPoints={(period: StatPeriod) =>
             navigation.navigate("ActivityData", { activityUuid, filter: listFilterOf(graph.filter, period) })
           }
@@ -285,119 +289,222 @@ const xLabel = (day: D.Day, binSize: BinSize, dayIndex?: number) => {
   }
 };
 
-const StatBox = ({
+// The words for a graph's bins, one and several
+const binWords: Record<BinSize, [string, string]> = {
+  point: ["point", "points"],
+  day: ["day", "days"],
+  week: ["week", "weeks"],
+  month: ["month", "months"],
+  quarter: ["quarter", "quarters"],
+  year: ["year", "years"],
+};
+
+/**
+ * What the selected bars add up to, floating above the graph's title over whatever is
+ * above it, so it never hangs below the page's end and can grow (with a row per tag)
+ * without moving the graph under the finger that selects.
+ */
+const SelectionBox = ({
   theme,
   unit,
-  stats,
-  onPress,
+  summary,
+  period,
+  binSize,
+  group,
+  palette,
+  onClose,
   onShowPoints,
 }: {
   theme: any;
   unit: SubUnit;
-  stats: Stats;
-  onPress: () => void;
+  summary: SelectionSummary;
+  period: string;
+  binSize: BinSize;
+  group: TagGroup | null;
+  palette: string[];
+  onClose: () => void;
   onShowPoints: (() => void) | null;
 }) => {
+  const reveal = useContext(RevealContext);
+  const ref = useRef<React.ComponentRef<typeof View>>(null);
+  const [one, several] = binWords[binSize];
+  const value = (v: number) => renderLongFormValue(v, unit);
+  const signed = (v: number) => (v > 0 ? "+" : "") + value(v);
+  const strong = (text: string) => <Text style={{ fontWeight: "500" }}>{text}</Text>;
+  const dot = <Text style={{ color: theme.onSurfaceVariant }}>{"  ·  "}</Text>;
+  const pieces: React.ReactNode[] = [
+    <Text key="points">
+      {strong(String(summary.points))} {summary.points === 1 ? "point" : "points"}
+    </Text>,
+  ];
+  if (summary.total !== null) pieces.push(<Text key="total">{strong(value(summary.total))} in all</Text>);
+  if (summary.perBin !== null)
+    pieces.push(
+      <Text key="perBin">
+        {strong(value(summary.perBin))} a {one}
+      </Text>,
+    );
+  if (summary.mean !== null) pieces.push(<Text key="mean">mean {strong(value(summary.mean))}</Text>);
+  if (summary.trend !== null)
+    pieces.push(
+      <Text key="trend">
+        <MaterialCommunityIcons
+          name={summary.trend > 0 ? "trending-up" : summary.trend < 0 ? "trending-down" : "trending-neutral"}
+          size={15}
+          color={theme.onSurface}
+        />{" "}
+        {strong(signed(summary.trend))} a {one}
+      </Text>,
+    );
+  const rows = summary.rows;
+  const showAmount = rows?.some((row) => row.amount !== null) ?? false;
+  const showPerBin = rows?.some((row) => row.perBin !== null) ?? false;
+  const cell = { flex: 1, textAlign: "right" as const, fontVariant: ["tabular-nums" as const] };
+  const headerCell = { ...cell, fontSize: 12, color: theme.onSurfaceVariant };
+
   return (
-    <View style={{ position: "relative" }}>
-      <Animated.View
-        key="stats"
-        entering={FadeInUp}
-        exiting={FadeOutUp}
-        style={{
-          position: "absolute",
-          top: 0,
-          right: 0,
-          left: 0,
-          minHeight: 60,
-          borderWidth: 1,
-          borderColor: theme.outline,
-          borderRadius: 8,
-          padding: 8,
-          backgroundColor: theme.surface,
-          elevation: 1,
-          flexDirection: "column",
-          zIndex: 1,
-        }}
-      >
-        <Pressable style={{ flex: 1 }} onPress={onPress}>
-          <View style={{ flexDirection: "row", alignItems: "center", flex: 1 }}>
-            <View style={{ flex: 1, minWidth: 100 }}>
-              <Text style={{ color: theme.onSurface }} numberOfLines={1}>
-                Count: {Math.round(stats.count)}
+    <Animated.View
+      entering={FadeIn.duration(150)}
+      exiting={FadeOut.duration(150)}
+      style={{
+        position: "absolute",
+        left: 0,
+        right: 0,
+        bottom: 4,
+        borderRadius: 12,
+        borderWidth: 1,
+        borderColor: theme.outlineVariant,
+        // Opaque: it covers what is above the graph
+        backgroundColor: theme.black ? theme.elevation2 : theme.elevation3,
+        paddingLeft: 12,
+        paddingRight: 4,
+        paddingTop: 2,
+        paddingBottom: 10,
+      }}
+    >
+      <View ref={ref} onLayout={() => ref.current !== null && reveal(ref.current)}>
+        <View style={{ flexDirection: "row", alignItems: "center" }}>
+          <Text style={{ flex: 1, fontSize: 14, fontWeight: "500", color: theme.onSurface }} numberOfLines={1}>
+            {period}
+            {binSize !== "point" && (
+              <Text style={{ fontWeight: "400", color: theme.onSurfaceVariant }}>
+                {"  ·  "}
+                {summary.bins} {summary.bins === 1 ? one : several}
               </Text>
-            </View>
-            <View style={{ flex: 1, minWidth: 100 }}>
-              <Text style={{ color: theme.onSurface }} numberOfLines={1}>
-                Mean: {isFinite(stats.mean) ? renderLongFormValue(stats.mean, unit) : "-"}
-              </Text>
-            </View>
-          </View>
-          {stats.regression && (
-            <View style={{ flexDirection: "row", alignItems: "center", flex: 1 }}>
-              <View style={{ flex: 1, minWidth: 100 }}>
-                <Text style={{ color: theme.onSurface }} numberOfLines={1}>
-                  {/* The regression runs over day numbers, so a month is 30 of them */}
-                  {`${stats.regression.slope >= 0 ? "+" : ""}${renderLongFormValue(stats.regression.slope * 30, unit)} per month`}
-                </Text>
-              </View>
-            </View>
-          )}
+            )}
+          </Text>
           {onShowPoints !== null && (
-            <View style={{ flexDirection: "row", justifyContent: "flex-end" }}>
-              <Pressable
-                onPress={onShowPoints}
-                accessibilityRole="button"
-                style={{ paddingVertical: 4, paddingLeft: 12 }}
-              >
-                <Text style={{ color: theme.primary, fontWeight: "500" }}>Show points</Text>
-              </Pressable>
-            </View>
+            <Pressable
+              onPress={onShowPoints}
+              accessibilityRole="button"
+              accessibilityLabel="Show the points"
+              style={styles.boxButton}
+            >
+              <MaterialCommunityIcons name="format-list-bulleted" size={22} color={theme.onSurface} />
+            </Pressable>
           )}
-        </Pressable>
-      </Animated.View>
-    </View>
+          <Pressable
+            onPress={onClose}
+            accessibilityRole="button"
+            accessibilityLabel="Clear the selection"
+            style={styles.boxButton}
+          >
+            <MaterialCommunityIcons name="close" size={22} color={theme.onSurface} />
+          </Pressable>
+        </View>
+        <Text style={{ fontSize: 14, color: theme.onSurface, paddingRight: 8 }}>
+          {pieces.flatMap((piece, k) => (k === 0 ? [piece] : [<Fragment key={k}>{dot}</Fragment>, piece]))}
+        </Text>
+        {rows !== null && group !== null && rows.length > 0 && (
+          <View
+            style={{
+              marginTop: 8,
+              paddingTop: 8,
+              paddingRight: 8,
+              gap: 6,
+              borderTopWidth: 1,
+              borderColor: theme.outlineVariant,
+            }}
+          >
+            <View style={{ flexDirection: "row" }}>
+              <Text style={{ ...headerCell, flex: 2, textAlign: "left" }} numberOfLines={1}>
+                Tag
+              </Text>
+              <Text style={headerCell}>Points</Text>
+              {showAmount && <Text style={headerCell}>Amount</Text>}
+              {showPerBin && <Text style={headerCell}>A {one}</Text>}
+              <Text style={headerCell}>Share</Text>
+            </View>
+            {rows.map((row) => (
+              <View key={row.tag ?? "\u0000none"} style={{ flexDirection: "row", alignItems: "center" }}>
+                <View style={{ flex: 2, flexDirection: "row", alignItems: "center", gap: 8 }}>
+                  <View
+                    style={{
+                      width: 10,
+                      height: 10,
+                      borderRadius: 5,
+                      backgroundColor: shareColor(row.tag, group, palette, theme),
+                    }}
+                  />
+                  <Text style={{ flexShrink: 1, fontSize: 14, color: theme.onSurface }} numberOfLines={1}>
+                    {row.tag ?? "No tag"}
+                  </Text>
+                </View>
+                <Text style={[cell, { fontSize: 14, color: theme.onSurface }]}>{row.points}</Text>
+                {showAmount && (
+                  <Text style={[cell, { fontSize: 14, color: theme.onSurface }]} numberOfLines={1}>
+                    {row.amount === null ? "" : value(row.amount)}
+                  </Text>
+                )}
+                {showPerBin && (
+                  <Text style={[cell, { fontSize: 14, color: theme.onSurface }]} numberOfLines={1}>
+                    {row.perBin === null ? "" : value(row.perBin)}
+                  </Text>
+                )}
+                <Text style={[cell, { fontSize: 14, color: theme.onSurface }]}>{Math.round(row.share * 100)} %</Text>
+              </View>
+            ))}
+          </View>
+        )}
+      </View>
+    </Animated.View>
   );
 };
 
-const SelectedRangeBox = ({
-  theme,
+// The selection: a soft band behind the selected bars and their dates, rounded at its ends
+const SelectionBand = ({
+  color,
   selectedRange,
   index,
   view,
-  cornerRadius,
+  labelHeight,
 }: {
-  theme: any;
+  color: string;
   selectedRange: { min: number; max: number };
   index: number;
   view: ViewDimensions;
-  cornerRadius: number;
+  labelHeight: number;
 }) => {
+  if (index < selectedRange.min || index > selectedRange.max) return null;
+  // The newest bar is index 0, drawn rightmost
+  const right = index === selectedRange.min ? 8 : 0;
+  const left = index === selectedRange.max ? 8 : 0;
   return (
     <View
       style={{
         position: "absolute",
-        ...view,
-        borderTopWidth: 1,
-        borderBottomWidth: 1,
-        borderRightWidth: index === selectedRange.min ? 1 : 0,
-        borderLeftWidth: index === selectedRange.max ? 1 : 0,
-        borderTopRightRadius: index === selectedRange.min ? cornerRadius : 0,
-        borderBottomLeftRadius: index === selectedRange.max ? cornerRadius : 0,
-        borderTopLeftRadius: index === selectedRange.max ? cornerRadius : 0,
-        borderBottomRightRadius: index === selectedRange.min ? cornerRadius : 0,
-        borderColor: theme.outline,
-        borderWidth: 1,
-        opacity: selectedRange.max >= index && selectedRange.min <= index ? 1 : 0,
+        left: 0,
+        top: 0,
+        width: view.width,
+        height: view.height + labelHeight,
+        backgroundColor: color,
+        borderTopRightRadius: right,
+        borderBottomRightRadius: right,
+        borderTopLeftRadius: left,
+        borderBottomLeftRadius: left,
       }}
     />
   );
-};
-
-type Stats = {
-  regression: { slope: number; intercept: number } | null;
-  mean: number;
-  count: number;
 };
 
 const RegressionLine = ({
@@ -407,6 +514,7 @@ const RegressionLine = ({
   view,
   weekStart,
   binSize,
+  selected,
 }: {
   theme: any;
   regression: { slope: number; intercept: number };
@@ -414,30 +522,46 @@ const RegressionLine = ({
   view: ViewDimensions;
   weekStart: WeekStart;
   binSize: BinnableSize;
+  // Over the selection the line is solid; beyond it, where it is extrapolated, dashed
+  selected: boolean;
 }) => {
   const x0 = binStart(binSize, day, -1, weekStart).value;
   const x1 = binStart(binSize, day, 1, weekStart).value;
   const y0 = view.yToPx(regression.intercept + regression.slope * x0);
   const y1 = view.yToPx(regression.intercept + regression.slope * x1);
   // The line runs from the previous bin's middle (y0) to the next one's (y1); this cell
-  // shows its middle half, as a thin view turned to the line's slope. A plain view, as
-  // separate Skia canvases, one per cell, did not always draw
+  // shows its middle half, as a thin view turned to the line's slope. Plain views, as
+  // separate Skia canvases, one per cell, did not always draw. A dashed piece has two
+  // dashes, each a quarter of it, so the dashes run on evenly from cell to cell
   const dy = (y1 - y0) / 2;
   const length = Math.hypot(view.width, dy);
+  const line = {
+    position: "absolute" as const,
+    left: (view.width - length) / 2,
+    top: (y0 + y1) / 2 - 1,
+    width: length,
+    height: 2,
+    transform: [{ rotate: `${Math.atan2(dy, view.width)}rad` }],
+  };
+  const dash = (left: number) => ({
+    position: "absolute" as const,
+    left,
+    top: 0.25,
+    width: length / 4,
+    height: 1.5,
+    borderRadius: 1,
+    backgroundColor: theme.onSurface,
+  });
   return (
     <View style={{ position: "absolute", ...view, overflow: "hidden" }}>
-      <View
-        style={{
-          position: "absolute",
-          left: (view.width - length) / 2,
-          top: (y0 + y1) / 2 - 1,
-          width: length,
-          height: 2,
-          borderRadius: 1,
-          backgroundColor: theme.outline,
-          transform: [{ rotate: `${Math.atan2(dy, view.width)}rad` }],
-        }}
-      />
+      {selected ? (
+        <View style={[line, { borderRadius: 1, backgroundColor: theme.onSurface }]} />
+      ) : (
+        <View style={[line, { opacity: 0.6 }]}>
+          <View style={dash(0)} />
+          <View style={dash(length / 2)} />
+        </View>
+      )}
     </View>
   );
 };
@@ -452,19 +576,8 @@ type ActivityChart = {
   theme: any;
   // Opens the points the selected bars count
   onShowPoints: (period: StatPeriod) => void;
-};
-
-const linearRegression = (values: { x: number; y: number }[]) => {
-  const sum = (v: number[]) => v.reduce((acc, v) => acc + v, 0);
-  const sx = sum(values.map((v) => v.x));
-  const sy = sum(values.map((v) => v.y));
-  const sxx = sum(values.map((v) => v.x * v.x));
-  const syy = sum(values.map((v) => v.y * v.y));
-  const sxy = sum(values.map((v) => v.x * v.y));
-  const n = values.length;
-  const slope = (n * sxy - sx * sy) / (n * sxx - sx * sx);
-  const intercept = (sy - slope * sx) / n;
-  return { slope, intercept };
+  // The graph's title row, which the selection's box floats above
+  title: React.ReactNode;
 };
 
 const ActivityChart = ({
@@ -476,6 +589,7 @@ const ActivityChart = ({
   weekStart,
   theme,
   onShowPoints,
+  title,
 }: ActivityChart) => {
   const windowDimensions = useWindowDimensions();
   const palette = useThemePalette();
@@ -555,7 +669,6 @@ const ActivityChart = ({
     return unit;
   }, [graph.graphType, activityUnit, graph.subUnit]);
 
-  let selectionStats: Stats | null = null;
   // The selected bars' days, at the graph's coarseness, for the data list
   const selectedPeriod =
     selectedRange === null
@@ -565,39 +678,30 @@ const ActivityChart = ({
           items.slice(selectedRange.min, selectedRange.max + 1).map((item) => item.day),
           weekStart,
         );
-  if (selectedRange) {
-    let rangeValues: { x: number; y: number }[] = [];
-    let regression: { slope: number; intercept: number } | null = null;
-    const rangeItems = items.slice(selectedRange.min, selectedRange.max + 1);
-    switch (graph.graphType) {
-      case "bar-daily-mean":
-        rangeValues = rangeItems.map((item) => ({ x: item.day.value, y: (item.values.length * 100) / item.nDays }));
-        break;
-      case "bar-sum":
-        rangeValues = rangeItems.map((item) => ({
-          x: item.day.value,
-          y: item.values.reduce((a: number, b: number) => a + b, 0),
-        }));
-        break;
-      case "bar-count":
-        rangeValues = rangeItems.map((item) => ({ x: item.day.value, y: item.values.length }));
-        break;
-      case "box":
-        rangeValues = rangeItems.map((item) => item.values.map((y) => ({ x: item.day.value, y }))).flat();
-        break;
-    }
-    if (isSummable(unit) && rangeItems.length >= 1 && graph.binSize !== "point") {
-      const { slope, intercept } = linearRegression(rangeValues);
-      if (isSummable(unit) && selectedRange.max - selectedRange.min >= 1 && isFinite(slope) && isFinite(intercept)) {
-        regression = { slope, intercept };
-      }
-    }
-    selectionStats = {
-      regression: regression,
-      mean: rangeValues.reduce((a, b) => a + b.y, 0) / rangeValues.length,
-      count: rangeItems.reduce((a, b) => a + b.values.length, 0),
-    };
-  }
+  const selectedItems = selectedRange === null ? [] : items.slice(selectedRange.min, selectedRange.max + 1);
+  const summary: SelectionSummary | null =
+    selectedRange === null
+      ? null
+      : summarizeSelection(selectedItems, graph.graphType, graph.binSize, colorGroup, isSummable(unit));
+  const regression = summary?.regression ?? null;
+  const inSelection = (index: number) =>
+    selectedRange !== null && index >= selectedRange.min && index <= selectedRange.max;
+  // Outside a selection the bars fade, so that the selected ones stand out
+  const selectionOpacity = (index: number) => (selectedRange === null || inSelection(index) ? 1 : 0.35);
+  // A colored graph's band is neutral: the activity's color would be one more color among the tags'
+  const bandColor = colorGroup === null ? withAlpha(theme.primary, 0.14) : withAlpha(theme.onSurface, 0.08);
+  const labelHeight = 20 * windowDimensions.fontScale;
+  // The days the selection spans, from its first bar's first day to its last bar's last
+  const selectionDays = (() => {
+    if (selectedItems.length === 0) return "";
+    const first = selectedItems[selectedItems.length - 1].day;
+    const lastStart = selectedItems[0].day;
+    const last =
+      graph.binSize === "point"
+        ? lastStart
+        : D.add(-1, binStart(graph.binSize as BinnableSize, lastStart, 1, weekStart));
+    return formatDayRange(first, last, today);
+  })();
 
   let renderItem;
   let itemBoundingBox;
@@ -621,12 +725,19 @@ const ActivityChart = ({
       renderItem = ({ item, index, view }: { item: any; index: number; view: ViewDimensions }) => (
         <>
           {selectedRange && (
-            <SelectedRangeBox theme={theme} selectedRange={selectedRange} index={index} view={view} cornerRadius={4} />
+            <SelectionBand
+              color={bandColor}
+              selectedRange={selectedRange}
+              index={index}
+              view={view}
+              labelHeight={labelHeight}
+            />
           )}
-          {selectionStats?.regression && graph.binSize !== "point" && (
+          {regression && graph.binSize !== "point" && (
             <RegressionLine
               theme={theme}
-              regression={selectionStats.regression}
+              selected={inSelection(index)}
+              regression={regression}
               day={item.day}
               weekStart={weekStart}
               binSize={graph.binSize}
@@ -639,7 +750,7 @@ const ActivityChart = ({
             unit={unit}
             color={theme.primary}
             fontScale={windowDimensions.fontScale}
-            opacity={itemOpacity(item)}
+            opacity={itemOpacity(item) * selectionOpacity(index)}
             segments={segments(item)}
             // A colored bar is many colors, so its total is neutral
             labelColor={colorGroup === null ? theme.primary : theme.onSurface}
@@ -653,12 +764,19 @@ const ActivityChart = ({
       renderItem = ({ item, index, view }: { item: any; index: number; view: ViewDimensions }) => (
         <>
           {selectedRange && (
-            <SelectedRangeBox theme={theme} selectedRange={selectedRange} index={index} view={view} cornerRadius={10} />
+            <SelectionBand
+              color={bandColor}
+              selectedRange={selectedRange}
+              index={index}
+              view={view}
+              labelHeight={labelHeight}
+            />
           )}
-          {selectionStats?.regression && graph.binSize !== "point" && (
+          {regression && graph.binSize !== "point" && (
             <RegressionLine
               theme={theme}
-              regression={selectionStats.regression}
+              selected={inSelection(index)}
+              regression={regression}
               day={item.day}
               view={view}
               weekStart={weekStart}
@@ -670,7 +788,7 @@ const ActivityChart = ({
             values={item.values}
             color={theme.primary}
             surfaceColor={theme.surface}
-            opacity={itemOpacity(item)}
+            opacity={itemOpacity(item) * selectionOpacity(index)}
           />
         </>
       );
@@ -689,6 +807,23 @@ const ActivityChart = ({
 
   return (
     <>
+      {/* Holds the selection's box, which grows upward from the title */}
+      <View style={{ zIndex: 1 }}>
+        {summary !== null && (
+          <SelectionBox
+            theme={theme}
+            unit={unit}
+            summary={summary}
+            period={selectionDays}
+            binSize={graph.binSize}
+            group={colorGroup}
+            palette={palette}
+            onClose={() => setSelectedRange(null)}
+            onShowPoints={selectedPeriod === null ? null : () => onShowPoints(selectedPeriod)}
+          />
+        )}
+      </View>
+      {title}
       <FlatListChart
         height={height}
         unit={unit}
@@ -698,16 +833,9 @@ const ActivityChart = ({
         itemBoundingBox={itemBoundingBox}
         itemLabel={(item) => xLabel(item.day, graph.binSize, item.dayIndex)}
         setSelectedRange={setSelectedRange}
+        selectedRange={selectedRange}
+        highlightColor={colorGroup === null ? theme.primary : theme.onSurface}
       />
-      {selectionStats && (
-        <StatBox
-          onPress={() => setSelectedRange(null)}
-          theme={theme}
-          unit={unit}
-          stats={selectionStats}
-          onShowPoints={selectedPeriod === null ? null : () => onShowPoints(selectedPeriod)}
-        />
-      )}
     </>
   );
 };
@@ -729,5 +857,14 @@ const getStyles = (theme: any) =>
       color: theme.onSurface,
     },
   });
+
+const styles = StyleSheet.create({
+  boxButton: {
+    width: 44,
+    height: 44,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+});
 
 export default ActivityGraph;

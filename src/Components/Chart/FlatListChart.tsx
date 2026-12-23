@@ -71,6 +71,9 @@ type FlatListChartData = {
   itemBoundingBox: (item: any, itemWidthPx: number) => BoundingBox;
   itemLabel: (item: any) => string;
   setSelectedRange?: (range: { min: number; max: number } | null) => void;
+  // The selected bars, whose dates show in `highlightColor`
+  selectedRange?: { min: number; max: number } | null;
+  highlightColor?: string;
 };
 
 const XAxisLabel = React.memo(
@@ -80,12 +83,14 @@ const XAxisLabel = React.memo(
     viewportHeight,
     xAxisHeight,
     gridLineColor,
+    highlighted,
   }: {
     label: string;
     binWidth: number;
     viewportHeight: number;
     xAxisHeight: number;
     gridLineColor: string;
+    highlighted?: string;
   }) => (
     <View
       style={{
@@ -97,7 +102,16 @@ const XAxisLabel = React.memo(
         paddingTop: 4,
       }}
     >
-      <Text style={{ textAlign: "center", fontSize: 10, color: gridLineColor }}>{label}</Text>
+      <Text
+        style={{
+          textAlign: "center",
+          fontSize: 10,
+          color: highlighted ?? gridLineColor,
+          fontWeight: highlighted === undefined ? "400" : "500",
+        }}
+      >
+        {label}
+      </Text>
     </View>
   ),
 );
@@ -111,6 +125,8 @@ const FlatListChart = ({
   itemBoundingBox,
   itemLabel,
   setSelectedRange,
+  selectedRange,
+  highlightColor,
 }: FlatListChartData) => {
   const [hasMeasuredLayoutSize, setHasMeasuredLayoutSize] = useState(false);
   const [size, setSize] = useState<LayoutRectangle | null>(null);
@@ -262,6 +278,11 @@ const FlatListChart = ({
                       viewportHeight={viewportHeight}
                       xAxisHeight={xAxisHeight}
                       gridLineColor={gridLineColor}
+                      highlighted={
+                        selectedRange && index >= selectedRange.min && index <= selectedRange.max
+                          ? highlightColor
+                          : undefined
+                      }
                     />
                   </View>
                 )}

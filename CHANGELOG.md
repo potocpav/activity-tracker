@@ -15,6 +15,7 @@
 
 #### Minor
 
+- **Clearer graph selections**: the selected bars stand on a soft band while the rest fade, and the trend runs across the whole graph, solid over the selection. Above the graph, a box gives the dates, the points, the average and the trend per bar, and on a graph colored by tags, a row per tag with its points, amount and share
 - Duplicate a calendar or graph with the button beside its name, instead of from the rename dialog
 
 #### Bug fixes
