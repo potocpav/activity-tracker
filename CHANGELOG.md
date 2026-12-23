@@ -11,18 +11,7 @@
 
 # Changelog
 
-### 4.3.0 (In Progress)
-
-#### Minor
-
-- **Clearer graph selections**: the selected bars stand on a soft band while the rest fade, and the trend runs across the whole graph, solid over the selection. Above the graph, a box gives the dates, the points, the average and the trend per bar, and on a graph colored by tags, a row per tag with its points, sum and share
-- Duplicate a calendar or graph with the button beside its name, instead of from the rename dialog
-
-#### Bug fixes
-
-- Fix graphs sometimes drawing only their most recent bars, e.g. right after duplicating a graph
-
-### 4.2.0 (2026-12-23)
+### 4.2.0 (2026-12-24)
 
 #### Major
 
@@ -33,6 +22,8 @@
 
 #### Minor
 
+- **Clearer graph selections**: the selected bars stand on a soft band while the rest fade, and the trend runs across the whole graph, solid over the selection. Above the graph, a box gives the dates, the points, the average and the trend per bar, and on a graph colored by tags, a row per tag with its points, sum and share
+- Duplicate a calendar or graph with the button beside its name, instead of from the rename dialog
 - **Alternate tags after each pull**: for Progressor activities, pick a tag group (say Left → Right) and the selected tag moves on to the next one after every pull
 - Data list: flatter cards without shadows, the value above its name, quieter day headers, and selection that is hard to miss: a check on each selected point and a tinted, outlined card
 - Progressor: Tare works while recording; the screen stays on while recording; recording pauses when the app goes to the background
@@ -47,6 +38,8 @@
 
 #### Bug fixes
 
+- Fix graphs sometimes drawing only their most recent bars, e.g. right after duplicating a graph
+- Fix hairline gaps between the colors of tag-colored bars and calendar days, and uneven gaps between calendar days
 - Fix duplicating a stat leaving out its unsaved edits: they are saved, and the copy opens
 
 ### 4.1.0 (2026-12-20)
