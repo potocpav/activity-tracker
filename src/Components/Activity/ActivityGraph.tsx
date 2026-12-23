@@ -381,9 +381,6 @@ const SelectionBox = ({
       <View
         style={{
           borderRadius: 12,
-          // In black, an outline sets it off from what it covers
-          borderWidth: theme.black ? 1 : 0,
-          borderColor: theme.outlineVariant,
           // Opaque: it covers what is above the graph
           backgroundColor: theme.black ? theme.elevation2 : theme.elevation3,
           paddingLeft: 12,
