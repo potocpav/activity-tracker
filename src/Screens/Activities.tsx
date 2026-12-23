@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect } from "react";
-import { Alert, StyleSheet, Text, View, useWindowDimensions, ToastAndroid } from "react-native";
+import { Alert, Pressable, StyleSheet, Text, View, useWindowDimensions, ToastAndroid } from "react-native";
 import useStore from "../Model/Store";
 import { ActivityType, dayToISO, Stat, ActivityTab } from "../Model/StoreTypes";
 import { byOrder } from "../Model/Order";
@@ -122,29 +122,32 @@ const ActivityCard = ({
             toggleSelected();
           }
         }}
-        style={styles.activityRow}
+        style={{ flex: 1 }}
       >
-        <View style={styles.activityTitleContainer}>
-          <View style={styles.activityTitleRow}>
-            {activity.locked && authenticated && (
-              <MaterialCommunityIcons name="lock-open-variant" size={16} color={palette[activity.color]} />
-            )}
-            <Text numberOfLines={1} style={[styles.activityTitle, { color: palette[activity.color] }]}>
-              {activity.name}
-            </Text>
+        {/* Only the ripple: the touchable around it takes the presses */}
+        <Pressable android_ripple={{ foreground: true, color: theme.elevation3 }} style={styles.activityRow}>
+          <View style={styles.activityTitleContainer}>
+            <View style={styles.activityTitleRow}>
+              {activity.locked && authenticated && (
+                <MaterialCommunityIcons name="lock-open-variant" size={16} color={palette[activity.color]} />
+              )}
+              <Text numberOfLines={1} style={[styles.activityTitle, { color: palette[activity.color] }]}>
+                {activity.name}
+              </Text>
+            </View>
           </View>
-        </View>
-        {statValues.map((value, index) => (
-          <View key={index} style={styles.activityValueContainer}>
-            <Text
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              style={[styles.activityValue, { color: palette[activity.color] }]}
-            >
-              {value}
-            </Text>
-          </View>
-        ))}
+          {statValues.map((value, index) => (
+            <View key={index} style={styles.activityValueContainer}>
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                style={[styles.activityValue, { color: palette[activity.color] }]}
+              >
+                {value}
+              </Text>
+            </View>
+          ))}
+        </Pressable>
       </Sortable.Touchable>
       <Sortable.Touchable
         onTap={() => {
@@ -195,7 +198,15 @@ const ActivityCard = ({
         }}
         style={styles.addDataPointButton}
       >
-        <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
+        {/* Only the pressed look: the touchable around it takes the presses */}
+        <Pressable
+          style={({ pressed }) => ({
+            flex: 1,
+            alignItems: "center",
+            justifyContent: "center",
+            opacity: pressed ? 0.5 : 1,
+          })}
+        >
           {(() => {
             if (activity.unit.type === "none") {
               if (todayNPoints > 1) {
@@ -214,7 +225,7 @@ const ActivityCard = ({
               }
             }
           })()}
-        </View>
+        </Pressable>
       </Sortable.Touchable>
     </Animated.View>
   );
