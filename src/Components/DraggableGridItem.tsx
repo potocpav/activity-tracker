@@ -1,6 +1,12 @@
 import React from "react";
 import { LayoutChangeEvent } from "react-native";
-import Animated, { SharedValue, useAnimatedStyle, useSharedValue, withSpring } from "react-native-reanimated";
+import Animated, {
+  SharedValue,
+  useAnimatedReaction,
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+} from "react-native-reanimated";
 import { GestureDetector, PanGesture, usePanGesture } from "react-native-gesture-handler";
 import { scheduleOnRN } from "react-native-worklets";
 import { DragState } from "./DraggableItem";
@@ -24,6 +30,8 @@ const nearestSlot = (centers: GridCenter[], numberOfItems: number, x: number, y:
   }
   return best;
 };
+
+type Placement = { mode: "pan" | "rest" | "hold" | "drop" | "shift"; dx: number; dy: number };
 
 /** Where item `index` goes while item `from` is dragged to `to`: one slot along, if it's in between */
 const shiftedSlot = (index: number, from: number, to: number): number => {
@@ -60,13 +68,11 @@ const DraggableGridItem = ({
   const x = useSharedValue(0);
   const y = useSharedValue(0);
   const isPanning = useSharedValue(false);
-  const alreadyMoved = useSharedValue(false);
 
   const panGesture = usePanGesture({
     activateAfterLongPress: 400,
     onActivate: () => {
       isPanning.set(true);
-      alreadyMoved.set(false);
     },
     onUpdate: (e) => {
       x.set(e.translationX);
@@ -85,24 +91,47 @@ const DraggableGridItem = ({
     },
   });
 
-  const animatedStyle = useAnimatedStyle(() => {
-    const drag = dragState.value;
-    const own = centers.value[index];
-    if (isPanning.value) {
-    } else if (drag === null || own === undefined) {
-      x.set(0);
-      y.set(0);
-    } else if (drag.committed) {
-      // The move is in the store; hold still until the reordered list resets the drag
-    } else if (drag.key === itemKey) {
-      // Dropped: into its slot, then the move is committed
-      if (!alreadyMoved.value) {
-        alreadyMoved.set(true);
+  // Where the item should be, recomputed as the drag goes on; the springs start only when
+  // it changes, rather than restarting on every frame of their own movement
+  useAnimatedReaction(
+    (): Placement => {
+      const drag = dragState.value;
+      const own = centers.value[index];
+      if (isPanning.value) return { mode: "pan", dx: 0, dy: 0 };
+      if (drag === null || own === undefined) return { mode: "rest", dx: 0, dy: 0 };
+      if (drag.committed) return { mode: "hold", dx: 0, dy: 0 };
+      if (drag.key === itemKey) {
         const target = centers.value[drag.to] ?? own;
+        return { mode: "drop", dx: target.x - own.x, dy: target.y - own.y };
+      }
+      const target = centers.value[shiftedSlot(index, drag.from, drag.to)] ?? own;
+      return { mode: "shift", dx: target.x - own.x, dy: target.y - own.y };
+    },
+    (placement, previous) => {
+      if (
+        previous !== null &&
+        placement.mode === previous.mode &&
+        placement.dx === previous.dx &&
+        placement.dy === previous.dy
+      ) {
+        return;
+      }
+      if (placement.mode === "rest") {
+        // Back in place at once: the reordered list puts the item where it went
+        x.set(0);
+        y.set(0);
+      } else if (placement.mode === "shift") {
+        // Another item is dragged: make room for it
+        x.set(withSpring(placement.dx));
+        y.set(withSpring(placement.dy));
+      } else if (placement.mode === "drop") {
+        // Dropped: into its slot, then the move is committed
+        const drag = dragState.value;
+        if (drag === null) return;
         const spring = { stiffness: 10000, damping: 1000 };
-        x.set(withSpring(target.x - own.x, spring));
+        x.set(withSpring(placement.dx, spring));
         y.set(
-          withSpring(target.y - own.y, spring, (finished) => {
+          withSpring(placement.dy, spring, (finished) => {
             if (!finished) return;
             if (drag.from !== drag.to) {
               dragState.set({ ...drag, committed: true });
@@ -113,18 +142,16 @@ const DraggableGridItem = ({
           }),
         );
       }
-    } else {
-      // Another item is dragged: make room for it
-      const target = centers.value[shiftedSlot(index, drag.from, drag.to)] ?? own;
-      x.set(withSpring(target.x - own.x));
-      y.set(withSpring(target.y - own.y));
-    }
-    return {
-      transform: [{ translateX: x.value }, { translateY: y.value }],
-      zIndex: isPanning.value ? 1000 : 0,
-      opacity: isPanning.value ? 0.8 : 1,
-    };
-  });
+      // "pan": the gesture moves the item; "hold": the move is in the store, and the item
+      // stays put until the reordered list resets the drag
+    },
+  );
+
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: x.value }, { translateY: y.value }],
+    zIndex: isPanning.value ? 1000 : 0,
+    opacity: isPanning.value ? 0.8 : 1,
+  }));
 
   const onLayout = (e: LayoutChangeEvent) => {
     const { x: left, y: top, width, height } = e.nativeEvent.layout;
