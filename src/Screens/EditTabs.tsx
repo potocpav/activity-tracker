@@ -114,7 +114,7 @@ const EditTabs = ({ navigation }: { navigation: any }) => {
       <SystemBars style={theme.variant == "light" ? "dark" : "light"} />
       <Animated.ScrollView ref={scrollRef}>
         <Text style={styles.help}>
-          Tap a tab to rename it. Tap the layout icon to switch between a list and tiles. Drag the handle to reorder.
+          Tap a tab to rename it. Drag the handle to reorder.
         </Text>
         <Sortable.Grid
           columns={1}
