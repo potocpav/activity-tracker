@@ -69,6 +69,8 @@ const ActivitySummary = ({
               )}
             </View>
           )}
+          {/* In black the description card has no outline, so a line sets it off from the overview */}
+          {theme.black && (activity.description || activity.tagGroups.length > 0) && <Divider />}
 
           <DraftNotes activity={activity} navigation={navigation} theme={theme} />
 
