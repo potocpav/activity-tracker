@@ -33,6 +33,10 @@
 - Period editor: lighter buttons and arrows, and From/To above their pickers
 - In the data list, a day's checkbox selects all its points when only some are selected
 
+#### Bug fixes
+
+- Fix duplicating a stat leaving out its unsaved edits: they are saved, and the copy opens
+
 ### 4.1.0 (2026-12-20)
 
 #### Major
