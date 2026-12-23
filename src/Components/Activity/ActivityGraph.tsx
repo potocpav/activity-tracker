@@ -364,7 +364,17 @@ const SelectionBox = ({
     <Animated.View
       entering={FadeIn.duration(150)}
       exiting={FadeOut.duration(150)}
-      style={{ position: "absolute", left: 0, right: 0, bottom: 0 }}
+      // The card on a band of the page's background, spanning the screen's width (past
+      // the graph's 4 px inset), which sets it off from whatever it covers
+      style={{
+        position: "absolute",
+        left: -4,
+        right: -4,
+        bottom: 0,
+        paddingHorizontal: 4,
+        paddingVertical: 4,
+        backgroundColor: theme.background,
+      }}
     >
       <View
         style={{
@@ -464,9 +474,6 @@ const SelectionBox = ({
           </View>
         )}
       </View>
-      {/* A band of the page's background below it, between it and the graph's title,
-          which sets it off from whatever it covers */}
-      <View style={{ height: 8, backgroundColor: theme.background }} />
     </Animated.View>
   );
 };
