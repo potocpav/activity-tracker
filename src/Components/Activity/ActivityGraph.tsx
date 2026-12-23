@@ -374,7 +374,8 @@ const SelectionBox = ({
         bottom: 0,
         paddingHorizontal: 4,
         paddingVertical: 8,
-        backgroundColor: theme.background,
+        // Partly see-through, so what it covers still shows, faintly
+        backgroundColor: withAlpha(theme.background, 0.8),
       }}
     >
       <View
