@@ -2,13 +2,10 @@
 
 - [ ] Persistent timers as notifications
   - [ ] Show running timers on activity screen
-- [ ] Performance improvements
-  - [ ] Debug BLE Input performance
 - [ ] Optimize for tablets
 - [ ] Automatic backups
 - [ ] Minor features
   - [ ] Remember last tags for each activity
-  - [ ] BLE Input font size debugging
   - [ ] Unit conversions: kg <-> lbs, etc. This could include the ability to input values in different units - useful for climbing grades.
   - [ ] Desktop shortcuts for activities
   - [ ] Show stars in calendar instead of numbers for star ratings

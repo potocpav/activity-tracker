@@ -23,6 +23,8 @@ Track your performance metrics and their progress over time. With custom statist
 
 <b>Data Ownership</b>: Your data is stored locally on your device. You can export or back up your data into simple JSON or CSV files. You can open these files with your favourite spreadsheet editor or data analysis tools.
 
+<b>AI Integration</b>: Data can be seamlessly exported to AI chats, and imported back. Use your favorite AI app for data visualization and manipulation.
+
 ## Links
 
 - [My Projects](https://potocpav.github.io)
@@ -47,18 +49,16 @@ Activity Tracker can record data from Tindeq Progressor. See the [FAQ for a quic
 
 **Features:**
 
-- **Automatic pull detection** instead of following a strict workout schedule. You can pull whenever you want.
+- **Automatic pull detection** instead of following strict timers. You can pull whenever you want.
 - Average force and time-under-tension calculation
 - Track multiple grips, edges and workout plans with Activities and Tags
-- Track your progress over time with graphs, statistics and tagging
+- Track your progress over time with graphs and statistics
 - Smooth graph scrolling 😀
 
 **Non-features:**
 
 - Workout plans or schedules
 - Critical force calculation
-- Bulk data point editing
-- Bluetooth connection is a bit unreliable
 
 ## Development
 
