@@ -342,14 +342,17 @@ export const BarChart = ({
   const bar = rect((view.width - barWidth) / 2, zeroPx, valuePx, barWidth);
   const parts = segments !== undefined && segments.length > 0 ? segments : null;
 
-  // Each part from where the last ended, placed within the bar, which rounds the outer end
-  let from = 0;
-  const partViews = parts?.map((segment, i) => {
-    const to = from + segment.share * value;
-    const part = rect(0, view.yToPx(from) - bar.top, view.yToPx(to) - bar.top, barWidth);
-    from = to;
-    return <View key={i} style={[part, { backgroundColor: segment.color }]} />;
-  });
+  // Each part reaches from zero to where it ends, and the inner ones are drawn over the
+  // outer: separate parts meeting at fractional pixels showed hairline gaps between them.
+  // The bar rounds the outer end
+  let to = 0;
+  const partViews = parts
+    ?.map((segment, i) => {
+      to += segment.share * value;
+      const part = rect(0, zeroPx - bar.top, view.yToPx(to) - bar.top, barWidth);
+      return <View key={i} style={[part, { backgroundColor: segment.color }]} />;
+    })
+    .reverse();
 
   return (
     <Fragment key="data view">
