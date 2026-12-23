@@ -1,5 +1,5 @@
 import React from "react";
-import { View, Text, StyleSheet, TouchableOpacity, FlatList, useWindowDimensions } from "react-native";
+import { View, Text, StyleSheet, TouchableOpacity, FlatList, useWindowDimensions, PixelRatio } from "react-native";
 import {
   ISODate,
   dayFromISO,
@@ -30,6 +30,11 @@ type CalendarComponentProps = {
 };
 
 const ITEM_MARGIN = 2;
+
+// A length rounded to whole screen pixels: the squares, the gaps between them and the
+// month labels above, so that every gap is the same number of pixels, rather than each
+// edge rounding on its own and some gaps coming out a pixel wider
+const toPixels = (length: number) => PixelRatio.roundToNearestPixel(length);
 /** Weeks the calendar always keeps scrollable ahead of this week, to plan into */
 const MIN_FUTURE_WEEKS = 4;
 /** Weeks it always keeps scrollable behind this week, however little data reaches back */
@@ -181,10 +186,24 @@ const WeekColumnImpl: React.FC<WeekColumnProps> = ({
                 >
                   {hasFilteredData && bands !== null && (
                     // The fill split into horizontal bands, one per tag, stacked from the bottom
+                    // Each reaches up from the bottom, inner ones drawn over outer, so that
+                    // no hairline gap opens where two meet at a fractional pixel
                     <View style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}>
-                      {[...bands].reverse().map((band, i) => (
-                        <View key={i} style={{ flex: band.share, backgroundColor: band.color }} />
-                      ))}
+                      {bands
+                        .map((band, i) => (
+                          <View
+                            key={i}
+                            style={{
+                              position: "absolute",
+                              left: 0,
+                              right: 0,
+                              bottom: 0,
+                              height: `${bands.slice(0, i + 1).reduce((sum, b) => sum + b.share, 0) * 100}%`,
+                              backgroundColor: band.color,
+                            }}
+                          />
+                        ))
+                        .reverse()}
                     </View>
                   )}
                   {hasFilteredData && (
@@ -274,7 +293,7 @@ const Calendar: React.FC<CalendarComponentProps> = ({ navigation, activityUuid, 
   const weekStart = useStore((state: any) => state.weekStart);
   const dimensions = useWindowDimensions();
 
-  const itemWidth = 35 * dimensions.fontScale;
+  const itemWidth = toPixels(35 * dimensions.fontScale);
   // A point can be planned up to the horizon, and the calendar has to be able to reach it
   const maxFutureWeeks = Math.ceil(FUTURE_HORIZON_DAYS / 7);
   const maxWeekCount = 52 * 11;
@@ -412,9 +431,9 @@ const getStyles = (itemWidth: number, dimensions: any, theme: ReturnType<typeof 
       width: itemWidth,
     },
     daySquare: {
-      width: itemWidth - ITEM_MARGIN,
-      height: itemWidth - ITEM_MARGIN,
-      marginBottom: ITEM_MARGIN,
+      width: itemWidth - toPixels(ITEM_MARGIN),
+      height: itemWidth - toPixels(ITEM_MARGIN),
+      marginBottom: toPixels(ITEM_MARGIN),
     },
     // Nested opacity composites, so this fades a day's fill, value and note dot alike
     future: {
@@ -434,7 +453,7 @@ const getStyles = (itemWidth: number, dimensions: any, theme: ReturnType<typeof 
       fontSize: 15 * dimensions.fontScale,
     },
     monthLabelContainer: {
-      height: 25 * dimensions.fontScale,
+      height: toPixels(25 * dimensions.fontScale),
       alignItems: "center",
       justifyContent: "flex-start",
       marginRight: 4 * dimensions.fontScale,
