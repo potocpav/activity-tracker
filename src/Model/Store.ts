@@ -306,14 +306,15 @@ const useStore = create<State>()(
         );
       },
 
-      cloneActivityStat: (activityUuid: string, statId: number) => {
+      // Inserts a copy right after stat `statId`: of `stat` if given (say, as edited), else of the stat itself
+      cloneActivityStat: (activityUuid: string, statId: number, stat?: Stat) => {
         set((state: any) =>
           mapActivity(state, activityUuid, (activity: ActivityType) => {
             return {
               ...activity,
               stats: [
                 ...activity.stats.slice(0, statId + 1),
-                activity.stats[statId],
+                stat ?? activity.stats[statId],
                 ...activity.stats.slice(statId + 1),
               ],
             };

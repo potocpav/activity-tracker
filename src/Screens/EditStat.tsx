@@ -87,12 +87,13 @@ const EditStat = ({ navigation, route }: { navigation: any; route: any }) => {
     navigation.goBack();
   };
 
+  // The copy is of the stat as shown, edits included, placed right after it; it opens in
+  // this screen's place, so Back goes to the activity. The original keeps what was saved.
   const handleDuplicate = () => {
-    if (statId !== null) {
-      cloneActivityStat(activityUuid, statId);
-      ToastAndroid.show("Stat cloned", ToastAndroid.SHORT);
-    }
-    navigation.goBack();
+    if (statId === null || dialogStat === null) return;
+    cloneActivityStat(activityUuid, statId, dialogStat);
+    ToastAndroid.show("Stat duplicated", ToastAndroid.SHORT);
+    navigation.replace("EditStat", { activityUuid, statId: statId + 1 });
   };
 
   const handleDelete = () => {
