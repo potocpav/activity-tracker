@@ -1,5 +1,5 @@
 import React from "react";
-import { LayoutChangeEvent } from "react-native";
+import { LayoutChangeEvent, View } from "react-native";
 import Animated, {
   SharedValue,
   useAnimatedReaction,
@@ -77,12 +77,12 @@ const DraggableGridItem = ({
     onUpdate: (e) => {
       x.set(e.translationX);
       y.set(e.translationY);
-      const own = centers.value[index];
+      const own = centers.get()[index];
       if (own === undefined) return;
       dragState.set({
         key: itemKey,
         from: index,
-        to: nearestSlot(centers.value, numberOfItems, own.x + e.translationX, own.y + e.translationY),
+        to: nearestSlot(centers.get(), numberOfItems, own.x + e.translationX, own.y + e.translationY),
         committed: false,
       });
     },
@@ -95,16 +95,16 @@ const DraggableGridItem = ({
   // it changes, rather than restarting on every frame of their own movement
   useAnimatedReaction(
     (): Placement => {
-      const drag = dragState.value;
-      const own = centers.value[index];
-      if (isPanning.value) return { mode: "pan", dx: 0, dy: 0 };
+      const drag = dragState.get();
+      const own = centers.get()[index];
+      if (isPanning.get()) return { mode: "pan", dx: 0, dy: 0 };
       if (drag === null || own === undefined) return { mode: "rest", dx: 0, dy: 0 };
       if (drag.committed) return { mode: "hold", dx: 0, dy: 0 };
       if (drag.key === itemKey) {
-        const target = centers.value[drag.to] ?? own;
+        const target = centers.get()[drag.to] ?? own;
         return { mode: "drop", dx: target.x - own.x, dy: target.y - own.y };
       }
-      const target = centers.value[shiftedSlot(index, drag.from, drag.to)] ?? own;
+      const target = centers.get()[shiftedSlot(index, drag.from, drag.to)] ?? own;
       return { mode: "shift", dx: target.x - own.x, dy: target.y - own.y };
     },
     (placement, previous) => {
@@ -126,7 +126,7 @@ const DraggableGridItem = ({
         y.set(withSpring(placement.dy));
       } else if (placement.mode === "drop") {
         // Dropped: into its slot, then the move is committed
-        const drag = dragState.value;
+        const drag = dragState.get();
         if (drag === null) return;
         const spring = { stiffness: 10000, damping: 1000 };
         x.set(withSpring(placement.dx, spring));
@@ -148,9 +148,9 @@ const DraggableGridItem = ({
   );
 
   const animatedStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: x.value }, { translateY: y.value }],
-    zIndex: isPanning.value ? 1000 : 0,
-    opacity: isPanning.value ? 0.8 : 1,
+    transform: [{ translateX: x.get() }, { translateY: y.get() }],
+    zIndex: isPanning.get() ? 1000 : 0,
+    opacity: isPanning.get() ? 0.8 : 1,
   }));
 
   const onLayout = (e: LayoutChangeEvent) => {
@@ -166,12 +166,14 @@ const DraggableGridItem = ({
     });
   };
 
+  // The item's position is measured outside the gesture detector, which wraps its child
+  // in a view of its own: inside, every item would be at 0, 0
   return (
-    <GestureDetector gesture={panGesture}>
-      <Animated.View style={animatedStyle} onLayout={onLayout}>
-        {children(panGesture)}
-      </Animated.View>
-    </GestureDetector>
+    <Animated.View style={animatedStyle} onLayout={onLayout}>
+      <GestureDetector gesture={panGesture}>
+        <View collapsable={false}>{children(panGesture)}</View>
+      </GestureDetector>
+    </Animated.View>
   );
 };
 
