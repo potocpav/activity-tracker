@@ -429,7 +429,7 @@ const SelectionBox = ({
                 Tag
               </Text>
               <Text style={headerCell}>Points</Text>
-              {showAmount && <Text style={headerCell}>Amount</Text>}
+              {showAmount && <Text style={headerCell}>Sum</Text>}
               {showPerBin && <Text style={headerCell}>A {one}</Text>}
               <Text style={headerCell}>Share</Text>
             </View>
