@@ -1,4 +1,4 @@
-import React, { Fragment, useContext, useRef, useState, useMemo } from "react";
+import React, { Fragment, useContext, useState, useMemo } from "react";
 import { View, Text, useWindowDimensions, StyleSheet, ToastAndroid, Pressable } from "react-native";
 import Menu from "../Menu";
 import useStore from "../../Model/Store";
@@ -23,7 +23,7 @@ import { colorHowOfGraph, colorShares } from "../../Model/Coloring";
 import { ColorLegend, ColoringButton, shareColor } from "../TagColoring";
 import { binStart, binTimeSeries, formatDayRange } from "../../Model/Activity";
 import { summarizeSelection, type SelectionSummary } from "../../Model/GraphSelection";
-import { RevealContext } from "../../Model/Reveal";
+import { SelectedGraphContext } from "../../Model/SelectedGraph";
 import { extractValue, isPointFilterActive, listFilterOf } from "../../Model/Filter";
 import { selectionPeriod } from "../../Model/Period";
 import { FilterButton } from "../FilterLabel";
@@ -325,8 +325,6 @@ const SelectionBox = ({
   onClose: () => void;
   onShowPoints: (() => void) | null;
 }) => {
-  const reveal = useContext(RevealContext);
-  const ref = useRef<React.ComponentRef<typeof View>>(null);
   const [one, several] = binWords[binSize];
   const value = (v: number) => renderLongFormValue(v, unit);
   const signed = (v: number) => (v > 0 ? "+" : "") + value(v);
@@ -382,7 +380,7 @@ const SelectionBox = ({
         paddingBottom: 10,
       }}
     >
-      <View ref={ref} onLayout={() => ref.current !== null && reveal(ref.current)}>
+      <View>
         <View style={{ flexDirection: "row", alignItems: "center" }}>
           <Text style={{ flex: 1, fontSize: 14, fontWeight: "500", color: theme.onSurface }} numberOfLines={1}>
             {period}
@@ -605,7 +603,19 @@ const ActivityChart = ({
   // yet and is drawn faded, like a future day in the calendar
   const itemOpacity = (item: { day: D.Day }) => (D.compare(item.day, today) > 0 ? FUTURE_OPACITY : 1);
 
-  const [selectedRange, setSelectedRange] = useState<{ min: number; max: number } | null>(null);
+  const [ownRange, setOwnRange] = useState<{ min: number; max: number } | null>(null);
+  // Another graph's selection clears this one's
+  const selectedGraph = useContext(SelectedGraphContext);
+  const selectedRange = selectedGraph.selected === null || selectedGraph.selected === graph.uuid ? ownRange : null;
+  // ... for good: it doesn't come back when that one's selection ends
+  React.useEffect(() => {
+    if (selectedGraph.selected !== null && selectedGraph.selected !== graph.uuid) setOwnRange(null);
+  }, [selectedGraph.selected]);
+  const setSelectedRange = (range: { min: number; max: number } | null) => {
+    setOwnRange(range);
+    if (range !== null) selectedGraph.setSelected(graph.uuid);
+    else if (selectedGraph.selected === graph.uuid) selectedGraph.setSelected(null);
+  };
 
   const filteredValues: { date: ISODate; value: number; tags?: TagName[] }[] = dataPoints
     .map((dp: DataPoint) => ({

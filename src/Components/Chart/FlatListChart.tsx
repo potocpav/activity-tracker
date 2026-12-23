@@ -179,6 +179,11 @@ const FlatListChart = ({
 
   const scrollX = useSharedValue(0);
   const selectedRangeShared = useSharedValue<{ p0: number; p1: number } | null>(null);
+  // A selection cleared from outside (its box's close button, another graph's selection)
+  // clears here too, so the next tap starts afresh
+  React.useEffect(() => {
+    if (selectedRange === null) selectedRangeShared.set(null);
+  }, [selectedRange]);
   const getIndex = (num: number) => {
     "worklet";
     return Math.min(items.length - 1, Math.max(0, Math.floor((viewportWidth - num + scrollX.value) / binWidth)));

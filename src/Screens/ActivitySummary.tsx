@@ -1,4 +1,4 @@
-import React, { Fragment, useEffect, useRef } from "react";
+import React, { Fragment, useEffect, useRef, useState } from "react";
 import { LayoutChangeEvent, ScrollView, StyleSheet, Text, View } from "react-native";
 import type { Reveal } from "../Components/FilterActions";
 import useStore from "../Model/Store";
@@ -12,7 +12,7 @@ import Sortable from "react-native-sortables";
 import Hint from "../Components/Hint";
 import DraftNotes from "../Components/DraftNotes";
 import { Divider } from "../Components/Element";
-import { RevealContext } from "../Model/Reveal";
+import { SelectedGraphContext } from "../Model/SelectedGraph";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 const ActivitySummary = ({
@@ -35,18 +35,9 @@ const ActivitySummary = ({
   const styles = getStyles(theme);
 
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
-  const scrollY = useRef(0);
-  // A graph's selection box grows upward over what is above the graph; scrolls up if it
-  // would start above the screen's top
-  const revealView = (view: React.ComponentRef<typeof View>) => {
-    const content = scrollRef.current?.getInnerViewRef();
-    if (!content) return;
-    view.measureLayout(content, (_x, y) => {
-      if (y < scrollY.current + 8) {
-        scrollRef.current?.scrollTo({ y: Math.max(0, y - 8), animated: true });
-      }
-    });
-  };
+  // Only one graph holds a selection at a time
+  const [selectedGraph, setSelectedGraph] = useState<string | null>(null);
+
   // Scrolls to the revealed item when it reports its position
   const onItemLayout = (kind: Reveal["kind"], index: number) => (event: LayoutChangeEvent) => {
     if (reveal !== undefined && reveal.kind === kind && reveal.index === index) {
@@ -65,14 +56,8 @@ const ActivitySummary = ({
 
   return (
     <View style={styles.container}>
-      <ScrollView
-        ref={scrollRef}
-        scrollEventThrottle={32}
-        onScroll={(event) => {
-          scrollY.current = event.nativeEvent.contentOffset.y;
-        }}
-      >
-        <RevealContext value={revealView}>
+      <ScrollView ref={scrollRef}>
+        <SelectedGraphContext value={{ selected: selectedGraph, setSelected: setSelectedGraph }}>
           <SafeAreaView edges={["left", "right", "bottom"]}>
             {(activity.description || activity.tagGroups.length > 0) && (
               <View style={styles.header}>
@@ -144,7 +129,7 @@ const ActivitySummary = ({
               ))}
             </Fragment>
           </SafeAreaView>
-        </RevealContext>
+        </SelectedGraphContext>
       </ScrollView>
     </View>
   );
