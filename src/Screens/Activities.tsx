@@ -494,6 +494,9 @@ const Activities: React.FC<ActivitiesProps> = ({ navigation }) => {
                         height={itemHeight - 4}
                       />
                     )}
+                    // Cards move only up and down, keeping where they were picked up
+                    overDrag="vertical"
+                    enableActiveItemSnap={false}
                     activeItemScale={1.03}
                     inactiveItemOpacity={1}
                     scrollableRef={scrollRef}
