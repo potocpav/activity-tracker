@@ -364,26 +364,22 @@ const SelectionBox = ({
     <Animated.View
       entering={FadeIn.duration(150)}
       exiting={FadeOut.duration(150)}
-      style={{
-        position: "absolute",
-        left: 0,
-        right: 0,
-        bottom: 4,
-        borderRadius: 12,
-        // Set off from what it covers by a shadow; in black, where a shadow doesn't show,
-        // by an outline
-        borderWidth: theme.black ? 1 : 0,
-        borderColor: theme.outlineVariant,
-        elevation: theme.black ? 0 : 4,
-        // Opaque: it covers what is above the graph
-        backgroundColor: theme.black ? theme.elevation2 : theme.elevation3,
-        paddingLeft: 12,
-        paddingRight: 4,
-        paddingTop: 2,
-        paddingBottom: 10,
-      }}
+      style={{ position: "absolute", left: 0, right: 0, bottom: 0 }}
     >
-      <View>
+      <View
+        style={{
+          borderRadius: 12,
+          // In black, an outline sets it off from what it covers
+          borderWidth: theme.black ? 1 : 0,
+          borderColor: theme.outlineVariant,
+          // Opaque: it covers what is above the graph
+          backgroundColor: theme.black ? theme.elevation2 : theme.elevation3,
+          paddingLeft: 12,
+          paddingRight: 4,
+          paddingTop: 2,
+          paddingBottom: 10,
+        }}
+      >
         <View style={{ flexDirection: "row", alignItems: "center" }}>
           <Text style={{ flex: 1, fontSize: 14, fontWeight: "500", color: theme.onSurface }} numberOfLines={1}>
             {period}
@@ -468,6 +464,9 @@ const SelectionBox = ({
           </View>
         )}
       </View>
+      {/* A band of the page's background below it, between it and the graph's title,
+          which sets it off from whatever it covers */}
+      <View style={{ height: 8, backgroundColor: theme.background }} />
     </Animated.View>
   );
 };
