@@ -460,8 +460,10 @@ const DataPointSectionHeader = ({
   return (
     <View style={styles.sectionHeader}>
       <Text style={styles.sectionDate}>{formatDate(dayFromISO(date))}</Text>
-      <Button onPress={() => toggleSelection(uuids)} style={{ paddingVertical: 0, height: 26 }}>
-        {selectMode ? (
+      {/* Kept without its icon for a day of a single point, whose own check does the same,
+          so that the header keeps its height */}
+      <Button onPress={() => uuids.length > 1 && toggleSelection(uuids)} style={{ paddingVertical: 0, height: 26 }}>
+        {selectMode && uuids.length > 1 ? (
           <MaterialCommunityIcons
             name={toggleIcon}
             size={24}
