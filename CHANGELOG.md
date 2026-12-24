@@ -3,6 +3,7 @@
 - [ ] Persistent timers as notifications
   - [ ] Show running timers on activity screen
 - [ ] Automatic backups
+- [ ] Desktop widgets for activities, mirroring the tiles design
 - [ ] Minor features
   - [ ] Remember last tags for each activity
   - [ ] Unit conversions: kg <-> lbs, etc. This could include the ability to input values in different units - useful for climbing grades.
@@ -15,32 +16,19 @@
 
 #### Major
 
-- **Tiles layout per tab**: in Edit Tabs, tap a tab to show its activities as a list or as tiles. A tile shows the first stat and which of the last 7 days have a point. List cards lose their shadow and get rounder corners
-- **Edit several data points at once**: select them in the data list and tap the pencil. Tick the fields to change on all of them; the rest stay as they are
-- **Progressor connects by itself**: once connected, the Progressor screen reconnects to your device whenever it is nearby, and shows whether it is connected. Connect Device lists your devices (with battery, Disconnect and Forget) and the ones nearby. Recording starts reliably, and losing the device mid-recording says so
-- **Clearer Progressor graph**: each pull is a shaded band with its average weight and length, the current pull is highlighted once it's long enough to count, and the scale adapts smoothly from under a kilo to a hundred, with your minimum pull weight as a dashed line
+- Tabs can show activities as tiles
+- Edit several data points at once
+- Progressor reconnects by itself, has a clearer graph and alternates tags per pull
+- Graph selections show dates, points, average and trend, with a row per tag on tag-colored graphs
+- Duplicate calendars and graphs with a button by their name
+- Reorder stats by long-press and drag
+- Cleaner look: flat cards, clearer selection in the data list
 
 #### Minor
 
-- **Clearer graph selections**: the selected bars stand on a soft band while the rest fade, and the trend runs across the whole graph, solid over the selection. Above the graph, a box gives the dates, the points, the average and the trend per bar, and on a graph colored by tags, a row per tag with its points, sum and share
-- Duplicate a calendar or graph with the button beside its name, instead of from the rename dialog
-- **Alternate tags after each pull**: for Progressor activities, pick a tag group (say Left → Right) and the selected tag moves on to the next one after every pull
-- Data list: flatter cards without shadows, the value above its name, quieter day headers, and selection that is hard to miss: a check on each selected point and a tinted, outlined card
-- Progressor: Tare works while recording; the screen stays on while recording; recording pauses when the app goes to the background
-- Progressor: the Rest timer turns into a Pull timer during a pull, and the next rep shows on one line with its tags and, during a pull, its average weight
-- Progressor: a compact layout without the graph for split screen
-- Progressor: a workout left for over an hour starts afresh, instead of showing odd times
-- Smoother screens throughout the app, the Progressor screen in particular, which could lag by seconds
-- Reorder the overview's stats by long-pressing and dragging them; the first one is the one shown in the activity list
-- Drag-and-drop no longer flickers when an item is dropped
-- Period editor: lighter buttons and arrows, and From/To above their pickers
-- In the data list, a day's checkbox selects all its points when only some are selected
-
-#### Bug fixes
-
-- Fix graphs sometimes drawing only their most recent bars, e.g. right after duplicating a graph
-- Fix hairline gaps between the colors of tag-colored bars and calendar days, and uneven gaps between calendar days
-- Fix duplicating a stat leaving out its unsaved edits: they are saved, and the copy opens
+- Progressor: Tare while recording, the screen stays on, a Pull timer, and a compact layout for split screen
+- Smoother screens, the Progressor screen especially, and no flicker when dropping a dragged item
+- Fixes: graphs drawn only partly, a duplicated stat losing unsaved edits, hairline gaps in colored bars and calendar days
 
 ### 4.1.0 (2026-12-20)
 
