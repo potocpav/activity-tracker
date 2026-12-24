@@ -549,11 +549,7 @@ const Activities: React.FC<ActivitiesProps> = ({ navigation }) => {
         {tabs.length === 1 && activityCount >= 8 && <Hint hint="group_tabs" />}
       </View>
       <GestureDetector gesture={swipeGesture}>
-        <View
-          // In light, the list is grey, under white cards; the tab strip stays on the page's white
-          style={{ flex: 1, backgroundColor: theme.variant === "light" && !theme.black ? theme.elevation2 : undefined }}
-          collapsable={false}
-        >
+        <View style={{ flex: 1 }} collapsable={false}>
           <LayoutAnimationConfig skipEntering>
             {/* A fresh view per tab, sliding in from the side the tab is on. The old tab's
             list goes at once: overlapping lists would stack the cards' shadows. Fading is
@@ -637,7 +633,8 @@ const getStyles = (theme: any, wideDisplay: boolean, dimensions: any) =>
     },
     container: {
       flex: 1,
-      backgroundColor: theme.background,
+      // In light, grey under the tab strip and the white cards
+      backgroundColor: theme.variant === "light" && !theme.black ? theme.elevation2 : theme.background,
       paddingTop: 2,
     },
     listContainer: {
