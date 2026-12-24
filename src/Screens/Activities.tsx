@@ -109,7 +109,8 @@ const ActivityCard = ({
   const color = palette[activity.color];
   const firstStat: Stat | undefined = activity.stats[0];
   const cardStyle = {
-    backgroundColor: theme.black ? theme.background : theme.elevation2,
+    // In light, white cards on the list's grey; in dark, the cards lighter than the page
+    backgroundColor: theme.black || theme.variant === "light" ? theme.background : theme.elevation2,
     borderRadius: layout === "tiles" ? 12 : 8,
   };
   // The 7-day bar's days without points; the black theme's surface variant is black
@@ -548,7 +549,11 @@ const Activities: React.FC<ActivitiesProps> = ({ navigation }) => {
         {tabs.length === 1 && activityCount >= 8 && <Hint hint="group_tabs" />}
       </View>
       <GestureDetector gesture={swipeGesture}>
-        <View style={{ flex: 1 }} collapsable={false}>
+        <View
+          // In light, the list is grey, under white cards; the tab strip stays on the page's white
+          style={{ flex: 1, backgroundColor: theme.variant === "light" && !theme.black ? theme.elevation2 : undefined }}
+          collapsable={false}
+        >
           <LayoutAnimationConfig skipEntering>
             {/* A fresh view per tab, sliding in from the side the tab is on. The old tab's
             list goes at once: overlapping lists would stack the cards' shadows. Fading is
