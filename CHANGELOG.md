@@ -12,6 +12,11 @@
 
 # Changelog
 
+### 4.2.1 (2026-12-24)
+
+- Light theme: white activity cards on a grey page
+- Data list: no day checkbox for a day with a single point
+
 ### 4.2.0 (2026-12-24)
 
 #### Major

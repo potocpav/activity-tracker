@@ -2,7 +2,7 @@
   "expo": {
     "name": "Activities",
     "slug": "activity-tracker",
-    "version": "4.2.0",
+    "version": "4.2.1",
     "icon": "./assets/icon.png",
     "experiments": {
       "reactCompiler": true
